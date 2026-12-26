@@ -161,13 +161,16 @@ class Catalog
 
         $file = $this->source->isOpen() ? config('soty.covers').'/'.substr($cover, 0, 2)."/$cover-$size.jpg" : null;
 
-        if ($file !== null && is_file($file)) {
-            $image = file_get_contents($file);
+        if ($file !== null && is_file($file) && filesize($file) > 0) {
+            return file_get_contents($file);
+        }
 
-            // Vacío: ese disco no tenía portada. Se vuelve a mirar al cabo de un mes, por si ya la tiene.
-            if ($image !== '' || filemtime($file) > now()->subMonth()->getTimestamp()) {
-                return $image ?: null;
-            }
+        // Los discos sin portada se apuntan en la caché, que caduca. En el disco, cualquiera
+        // podría llenarlo de ficheros vacíos pidiendo portadas inventadas.
+        $missing = "cover:none:$cover:$size";
+
+        if ($file !== null && Cache::has($missing)) {
+            return null;
         }
 
         try {
@@ -177,7 +180,12 @@ class Catalog
             return null;
         }
 
-        if ($image !== null && $file !== null) {
+        if ($file !== null && $image === '') {
+            Cache::put($missing, true, now()->addHour());
+            // Las versiones anteriores sí dejaban ese fichero vacío.
+            File::delete($file);
+            $this->sweep();
+        } elseif ($file !== null && $image !== null) {
             $this->store($file, $image);
         }
 
@@ -230,7 +238,7 @@ class Catalog
         })->choose();
     }
 
-    /** Las búsquedas son públicas: de vez en cuando se borran las caducadas para que la tabla no crezca sin fin. */
+    /** Las búsquedas y las portadas son públicas: de vez en cuando se borran las caducadas para que la tabla no crezca sin fin. */
     private function sweep(): void
     {
         if (config('cache.default') === 'database') {
