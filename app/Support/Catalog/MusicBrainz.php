@@ -29,7 +29,7 @@ class MusicBrainz implements Source
     /** Los que se ven sin pedir más. */
     private const SEEN = 12;
 
-    public function __construct(private SongIndex $index) {}
+    public function __construct(private SongIndex $index, private FullIndex $full) {}
 
     public function name(): string
     {
@@ -73,7 +73,15 @@ class MusicBrainz implements Source
 
     public function local(string $query, int $limit, int $from = 0): array
     {
-        return $this->sort($this->index->search($query, $limit, $from), $query);
+        $songs = $this->index->search($query, $limit, $from);
+
+        // Cuando se acaban las más escuchadas, siguen las demás, si se han importado.
+        if (count($songs) < $limit && $this->full->exists()) {
+            $before = $songs === [] && $from > 0 ? $this->index->count($query) : $from + count($songs);
+            array_push($songs, ...$this->full->search($query, $limit - count($songs), $from + count($songs) - $before));
+        }
+
+        return $this->sort($songs, $query);
     }
 
     public function popular(): array

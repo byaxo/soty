@@ -22,7 +22,7 @@ FROM php:8.3-fpm-alpine AS app
 RUN apk add --no-cache --virtual .build postgresql-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql opcache \
     && apk del .build \
-    && apk add --no-cache libpq \
+    && apk add --no-cache libpq zstd \
     && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && rm -f /usr/local/etc/php-fpm.d/*.conf
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-soty.ini
@@ -35,8 +35,8 @@ COPY --from=assets /app/public/build ./public/build
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && php artisan package:discover --ansi \
     && php artisan catalog:build \
-    && mkdir /srv/covers \
-    && chown -R www-data:www-data storage bootstrap/cache /srv/covers
+    && mkdir /srv/covers /srv/songs \
+    && chown -R www-data:www-data storage bootstrap/cache /srv/covers /srv/songs
 USER www-data
 ENTRYPOINT ["soty-entrypoint"]
 CMD ["php-fpm"]

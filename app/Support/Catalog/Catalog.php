@@ -162,7 +162,12 @@ class Catalog
         $file = $this->source->isOpen() ? config('soty.covers').'/'.substr($cover, 0, 2)."/$cover-$size.jpg" : null;
 
         if ($file !== null && is_file($file)) {
-            return file_get_contents($file);
+            $image = file_get_contents($file);
+
+            // Vacío: ese disco no tenía portada. Se vuelve a mirar al cabo de un mes, por si ya la tiene.
+            if ($image !== '' || filemtime($file) > now()->subMonth()->getTimestamp()) {
+                return $image ?: null;
+            }
         }
 
         try {
@@ -176,10 +181,10 @@ class Catalog
             $this->store($file, $image);
         }
 
-        return $image;
+        return $image ?: null;
     }
 
-    /** Sigue los saltos uno a uno, y solo por HTTPS y dentro de los servidores del catálogo. */
+    /** Sigue los saltos uno a uno, y solo por HTTPS y dentro de los servidores del catálogo. Vacío si no existe. */
     private function download(string $url): ?string
     {
         for ($hops = 0; $hops < 4; $hops++) {
@@ -193,6 +198,9 @@ class Catalog
                 ->retry(2, 300, fn (?Throwable $error) => $error instanceof ConnectionException, throw: false)->get($url);
 
             if (! $response->redirect()) {
+                if ($response->notFound()) {
+                    return '';
+                }
                 $image = $response->ok() ? $response->body() : '';
 
                 return str_starts_with($image, "\xFF\xD8\xFF") && strlen($image) <= self::MAX_COVER_BYTES ? $image : null;

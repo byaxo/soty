@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use App\Support\Catalog\FullIndex;
 use App\Support\Catalog\SongIndex;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
@@ -27,8 +29,9 @@ class OpenCatalogTest extends TestCase
 
         $this->folder = sys_get_temp_dir().'/soty-'.bin2hex(random_bytes(6));
         File::makeDirectory($this->folder);
-        config(['soty.index' => "$this->folder/songs.sqlite", 'soty.covers' => "$this->folder/covers"]);
+        config(['soty.index' => "$this->folder/songs.sqlite", 'soty.covers' => "$this->folder/covers", 'soty.full' => "$this->folder/todas/todas.sqlite"]);
         $this->app->forgetInstance(SongIndex::class);
+        $this->app->forgetInstance(FullIndex::class);
 
         // título, artista, disco, portada, año, latina, escuchas
         $songs = [
@@ -97,6 +100,112 @@ class OpenCatalogTest extends TestCase
         $this->getJson('/canciones?q=skrillex&pagina=99')->assertExactJson(['more' => false, 'songs' => []]);
         $this->getJson('/canciones?q=skrillex&pagina=-1')->assertUnprocessable();
         Http::assertNothingSent();
+    }
+
+    /** Un volcado como el de MusicBrainz, con lo justo. */
+    private function dump(array $songs): string
+    {
+        $folder = "$this->folder/musicbrainz-canonical-dump-20261217-080003/canonical";
+        File::ensureDirectoryExists($folder);
+        $csv = fopen("$folder/canonical_musicbrainz_data.csv", 'w');
+        fputcsv($csv, ['id', 'artist_credit_id', 'artist_mbids', 'artist_credit_name', 'release_mbid', 'release_name', 'recording_mbid', 'recording_name', 'combined_lookup', 'score'], escape: '');
+        foreach ($songs as $i => [$credit, $artist, $release, $album, $title]) {
+            fputcsv($csv, [$i + 1, $credit, 'x', $artist, $release, $album, 'x', $title, 'x', 1], escape: '');
+        }
+        fclose($csv);
+        File::put("$folder/otra.csv", 'nada');
+        $file = "$this->folder/musicbrainz-canonical-dump-20261217-080003.tar.zst";
+        Process::path($this->folder)->run('tar -cf - musicbrainz-canonical-dump-20261217-080003 | zstd -q -f -o '.escapeshellarg($file))->throw();
+
+        return $file;
+    }
+
+    public function test_everything_in_musicbrainz_can_be_imported_and_goes_after_the_most_listened(): void
+    {
+        Http::fake(['labs.api.listenbrainz.org/*' => Http::response([])]);
+        $dump = $this->dump([
+            [7, 'Grupo de Barrio', self::COVER, 'Maqueta', 'Golden, "la buena"'],
+            [7, 'Grupo de Barrio', self::COVER, 'Maqueta', "Dos\nlíneas"],
+            [7, 'Grupo de Barrio', self::OTHER, 'Otro', 'Canción escondida'],
+            [9, 'The Stranglers', self::OTHER, 'La folie', 'Golden Brown'],
+        ]);
+
+        $this->artisan('catalog:full', ['--file' => $dump])->assertSuccessful();
+        $this->assertFileExists($dump);
+
+        $this->assertSame(['Golden', 'Golden Brown', 'Golden Hour', 'Golden Lady', 'Golden, "la buena"'], $this->titles('golden'));
+        $this->assertSame([['title' => 'Canción escondida', 'artist' => 'Grupo de Barrio', 'album' => 'Otro', 'cover' => self::OTHER]], $this->getJson('/canciones?q=cancion+escon')->json('songs'));
+        $this->assertSame(['Golden, "la buena"', 'Dos líneas', 'Canción escondida'], $this->titles('grupo barrio'));
+        $this->assertSame([], $this->titles('" OR title:*'));
+    }
+
+    public function test_the_imported_songs_can_be_browsed_page_by_page_without_gaps(): void
+    {
+        Http::fake();
+        $lines = array_map(fn (int $i) => implode("\t", ["Propia $i", 'Skrillex', 'Disco', '', 2012, 0, 5000 - $i]), range(1, 430));
+        File::put("$this->folder/songs.tsv.gz", gzencode(implode("\n", $lines)."\n"));
+        $this->app->make(SongIndex::class)->build("$this->folder/songs.tsv.gz");
+        $this->artisan('catalog:full', ['--file' => $this->dump(array_map(fn (int $i) => [1, 'Skrillex', self::COVER, 'Disco', "Resto $i"], range(1, 150)))])->assertSuccessful();
+
+        $titles = $this->titles('skrillex');
+        for ($page = 1, $more = true; $more; $page++) {
+            $response = $this->getJson("/canciones?q=skrillex&pagina=$page")->assertOk();
+            array_push($titles, ...array_column($response->json('songs'), 'title'));
+            $more = $response->json('more');
+        }
+        $this->assertCount(580, $titles);
+        $this->assertCount(580, array_unique($titles));
+        $this->assertStringStartsWith('Resto', end($titles));
+    }
+
+    public function test_a_damaged_dump_leaves_the_previous_songs_alone(): void
+    {
+        Http::fake(['labs.api.listenbrainz.org/*' => Http::response([])]);
+        $dump = $this->dump([[1, 'Alguien', self::COVER, 'Disco', 'La de siempre']]);
+        $this->artisan('catalog:full', ['--file' => $dump])->assertSuccessful();
+
+        File::put($dump, substr(File::get($dump), 0, 60));
+        $this->artisan('catalog:full', ['--file' => $dump])->assertFailed();
+        $this->app->forgetInstance(FullIndex::class);
+        $this->assertSame(['La de siempre'], $this->titles('de siempre'));
+    }
+
+    public function test_the_dump_is_downloaded_checked_and_deleted(): void
+    {
+        $name = 'musicbrainz-canonical-dump-20261217-080003';
+        $dump = $this->dump([[1, 'Alguien', self::COVER, 'Disco', 'Bajada de la red']]);
+        $target = "$this->folder/todas/$name.tar.zst";
+        Http::fake([
+            '*/canonical_data/' => Http::response("<a href=\"musicbrainz-canonical-dump-20261217-080002/\"></a><a href=\"$name/\"></a>"),
+            "*/$name.tar.zst.sha256" => Http::sequence()->push('no cuadra')->push(hash_file('sha256', $dump)),
+            'labs.api.listenbrainz.org/*' => Http::response([]),
+        ]);
+        Process::fake(function ($process) use ($dump, $target, $name) {
+            $this->assertSame("https://data.metabrainz.org/pub/musicbrainz/canonical_data/$name/$name.tar.zst", end($process->command));
+            File::copy($dump, $target);
+
+            return Process::result();
+        });
+
+        // La primera vez la suma no cuadra: no se usa y no se queda.
+        $this->artisan('catalog:full')->assertFailed();
+        $this->assertFileDoesNotExist($target);
+        $this->artisan('catalog:full')->assertSuccessful();
+        $this->assertFileDoesNotExist($target);
+        $this->assertSame(['Bajada de la red'], $this->titles('bajada red'));
+    }
+
+    public function test_an_album_without_cover_is_not_asked_for_every_time(): void
+    {
+        Http::fake(['coverartarchive.org/*' => Http::response('', 404)]);
+
+        $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
+        $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
+        Http::assertSentCount(1);
+
+        $this->travel(2)->months();
+        $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
+        Http::assertSentCount(2);
     }
 
     public function test_what_is_typed_is_never_read_as_a_search_operator(): void

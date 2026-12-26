@@ -29,3 +29,4 @@ Thumbs.db
 /database/*.sqlite*
 /database/catalog/*.sqlite*
 /storage/app/covers
+/storage/app/songs

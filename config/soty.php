@@ -17,8 +17,9 @@ return [
     // Cómo se presenta soty a MusicBrainz. Agradecen un contacto: "soty/1.0 ( https://tudominio.com )".
     'agent' => env('SOTY_AGENT') ?: 'soty/1.0',
 
-    // El buscador que crea «php artisan catalog:build», y dónde se guardan las portadas del catálogo abierto.
+    // El buscador que crea «php artisan catalog:build», el de «catalog:full» con todo lo demás, y dónde se guardan las portadas del catálogo abierto.
     'index' => database_path('catalog/songs.sqlite'),
+    'full' => (env('SOTY_SONGS') ?: storage_path('app/songs')).'/todas.sqlite',
     'covers' => env('SOTY_COVERS') ?: storage_path('app/covers'),
 
     // Datos que aparecen en los textos legales. Rellénalos antes de publicar.

@@ -42,6 +42,27 @@ class SongIndex
         return $this->rows('SELECT rowid AS place, title, artist, album, cover FROM songs WHERE songs MATCH ? ORDER BY rowid LIMIT ? OFFSET ?', [$match, $limit, $from]);
     }
 
+    /** @return array<string, true> las que hay, para no repetirlas en FullIndex */
+    public function keys(): array
+    {
+        $keys = [];
+
+        for ($from = 0; $this->exists() && $songs = $this->rows('SELECT rowid AS place, title, artist FROM songs WHERE rowid > ? ORDER BY rowid LIMIT 20000', [$from]); $from = end($songs)['place']) {
+            foreach ($songs as $song) {
+                $keys[FullIndex::key($song['title'], $song['artist'])] = true;
+            }
+        }
+
+        return $keys;
+    }
+
+    public function count(string $query): int
+    {
+        $words = self::words($query);
+
+        return $words === [] || ! $this->exists() ? 0 : $this->rows('SELECT count(*) AS n FROM songs WHERE songs MATCH ?', ['"'.implode('" "', $words).'"*'])[0]['n'];
+    }
+
     /**
      * Lo más escuchado de lo publicado en el último año del catálogo, con portada y una por artista.
      *

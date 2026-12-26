@@ -56,6 +56,7 @@ services:
       SESSION_COOKIE: __Host-soty
       SOTY_CATALOG: ${SOTY_CATALOG:-abierto}
       SOTY_COVERS: /srv/covers
+      SOTY_SONGS: /srv/songs
       SOTY_AGENT: ${SOTY_AGENT:-}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_MARKET: ${SPOTIFY_MARKET:-ES}
@@ -65,6 +66,7 @@ services:
     secrets: [app_key, db_password, spotify_client_secret]
     volumes:
       - covers:/srv/covers
+      - songs:/srv/songs
     tmpfs:
       - /tmp
       - /srv/soty/storage:uid=82,gid=82,mode=0700
@@ -103,6 +105,7 @@ networks:
 volumes:
   db_data:
   covers:
+  songs:
   caddy_data:
   caddy_config:
 
