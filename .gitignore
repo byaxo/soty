@@ -26,6 +26,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 /docker/secrets
+/datos
 /database/*.sqlite*
 /database/catalog/*.sqlite*
 /storage/app/covers
