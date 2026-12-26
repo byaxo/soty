@@ -17,10 +17,25 @@ Gratis, sin correo y sin crear cuenta si no quieres.
 
 *Soty* viene de *song of the year*. Sirve para cualquier música: lo de siempre, lo último o eso que solo escuchas tú.
 
-| 1. Elige cinco | 2. Ordénalas | 3. Súbela |
-| :---: | :---: | :---: |
-| <img src="docs/elegir.webp" width="235" alt="Buscador con una rejilla de portadas y, abajo, las cinco canciones elegidas"> | <img src="docs/ordenar.webp" width="235" alt="Lista de canciones con botones para subirlas, bajarlas y marcar la favorita"> | <img src="docs/subir.webp" width="235" alt="Historia terminada con el botón «Subir a story»"> |
-| Busca y toca una portada. Si no está, créala con tu foto. | Muévelas, y marca la que de verdad es la tuya. | «Subir a story» la lleva a Instagram. |
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+<b>1. Elige cinco</b><br><br>
+<img src="docs/elegir.webp" width="100%" alt="Buscador con una rejilla de portadas y, abajo, las cinco canciones elegidas"><br><br>
+Busca y toca una portada. Si no está, créala con tu foto.
+</td>
+<td width="33%" align="center" valign="top">
+<b>2. Ordénalas</b><br><br>
+<img src="docs/ordenar.webp" width="100%" alt="Lista de canciones con botones para subirlas, bajarlas y marcar la favorita"><br><br>
+Muévelas, y marca la que de verdad es la tuya.
+</td>
+<td width="33%" align="center" valign="top">
+<b>3. Súbela</b><br><br>
+<img src="docs/subir.webp" width="100%" alt="Historia terminada con el botón «Subir a story»"><br><br>
+«Subir a story» la lleva a Instagram.
+</td>
+</tr>
+</table>
 
 ### Dos historias, hechas al momento
 
