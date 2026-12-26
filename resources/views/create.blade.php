@@ -14,11 +14,14 @@
             </div>
             <x-tiles />
             <details class="byhand">
-                <summary>¿No la encuentras? Escríbela a mano</summary>
+                <summary>¿No está, o no es tu versión? Crea la canción</summary>
                 <form data-byhand>
                     <div class="field"><label for="mano-titulo">Canción</label><input class="input" id="mano-titulo" name="title" maxlength="120" autocomplete="off" required></div>
                     <div class="field"><label for="mano-artista">Artista</label><input class="input" id="mano-artista" name="artist" maxlength="120" autocomplete="off" required></div>
-                    <button class="button button--quiet">Añadir canción</button>
+                    <div class="field"><label for="mano-version">Versión (opcional)</label><input class="input" id="mano-version" name="version" maxlength="50" autocomplete="off" placeholder="En directo, acústica…"></div>
+                    <div class="byhand__cover"><img alt="Tu portada" width="88" height="88" data-photo-preview hidden><x-photo data-photo /></div>
+                    <button class="button">Añadir canción</button>
+                    <p class="hint" role="status" data-byhand-note></p>
                 </form>
             </details>
         </section>
@@ -33,7 +36,7 @@
                 <li class="slot">
                     <span class="slot__position" data-position></span>
                     <canvas class="cover" aria-hidden="true" data-cover></canvas>
-                    <p class="slot__name"><strong data-title></strong><span data-artist></span></p>
+                    <div class="slot__name"><strong data-title></strong><span data-artist></span><x-photo data-photo /></div>
                     <label class="pick"><input type="radio" name="winner" data-winner><span>Mi canción del año<span class="sr-only" data-winner-title></span></span></label>
                     <div class="slot__move">
                         <button class="move button button--quiet" type="button" data-up><x-icon name="up" /></button>

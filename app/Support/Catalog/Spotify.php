@@ -31,7 +31,22 @@ class Spotify implements Source
         return 'Spotify';
     }
 
-    public function tracks(string $query): ?array
+    public function url(): string
+    {
+        return 'https://www.spotify.com';
+    }
+
+    public function isOpen(): bool
+    {
+        return false;
+    }
+
+    public function serves(string $host): bool
+    {
+        return $host === 'i.scdn.co' || preg_match('/^image-cdn-[a-z]{2}\.spotifycdn\.com$/D', $host);
+    }
+
+    public function tracks(string $query, bool $deep = false): ?array
     {
         // 10 es el máximo que admite Spotify por búsqueda.
         $tracks = $this->get('search', ['q' => $query, 'type' => 'track', 'limit' => 10])?->json('tracks.items');

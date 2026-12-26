@@ -3,12 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Notification;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -19,8 +17,7 @@ class AccountTest extends TestCase
     private function signUp(array $changes = [])
     {
         return $this->post('/register', $changes + [
-            'name' => 'Ale',
-            'email' => 'Ale@Example.com',
+            'username' => 'Ale.Monte',
             'password' => self::PASSWORD,
             'password_confirmation' => self::PASSWORD,
             'timezone' => 'America/Bogota',
@@ -30,11 +27,12 @@ class AccountTest extends TestCase
 
     public function test_registration_leads_to_the_panel(): void
     {
-        $this->signUp()->assertRedirect('/panel');
+        $this->signUp()->assertRedirect('/codigo');
 
         $user = User::sole();
         $this->assertAuthenticatedAs($user);
-        $this->assertSame('ale@example.com', $user->email);
+        $this->assertSame('ale.monte', $user->username);
+        $this->assertSame('ale.monte', $user->name);
         $this->assertSame('America/Bogota', $user->timezone);
         $this->assertNotNull($user->terms_accepted_at);
         $this->assertStringStartsWith('$argon2id$', $user->password);
@@ -44,11 +42,15 @@ class AccountTest extends TestCase
     {
         $this->signUp(['terms' => null])->assertSessionHasErrors('terms');
         $this->signUp(['password' => 'corta', 'password_confirmation' => 'corta'])->assertSessionHasErrors('password');
-        $this->signUp(['email' => 'nada'])->assertSessionHasErrors('email');
+        foreach (['ab', 'con espacio', 'ñandú', '<b>', str_repeat('a', 31)] as $bad) {
+            $this->signUp(['username' => $bad])->assertSessionHasErrors('username');
+        }
+        User::factory()->create(['username' => 'cogido']);
+        $this->signUp(['username' => 'COGIDO'])->assertSessionHasErrors('username');
         $this->assertGuest();
 
-        $this->signUp(['timezone' => 'Marte/Base'])->assertRedirect('/panel');
-        $this->assertSame('Europe/Madrid', User::sole()->timezone);
+        $this->signUp(['timezone' => 'Marte/Base'])->assertRedirect('/codigo');
+        $this->assertSame('Europe/Madrid', User::firstWhere('username', 'ale.monte')->timezone);
     }
 
     public function test_leaked_passwords_are_rejected_without_sending_them(): void
@@ -67,7 +69,7 @@ class AccountTest extends TestCase
         $this->get('/login');
         $before = session()->getId();
 
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/panel');
+        $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertRedirect('/panel');
         $this->assertAuthenticatedAs($user);
         $this->assertNotSame($before, session()->getId());
 
@@ -80,47 +82,92 @@ class AccountTest extends TestCase
         $user = User::factory()->create();
 
         foreach (range(1, 5) as $_) {
-            $this->post('/login', ['email' => $user->email, 'password' => 'mal'])->assertSessionHasErrors('email');
+            $this->post('/login', ['username' => $user->username, 'password' => 'mal'])->assertSessionHasErrors('username');
         }
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertTooManyRequests();
+        $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertTooManyRequests();
         $this->assertGuest();
     }
 
-    public function test_login_is_also_limited_per_ip_when_changing_email(): void
+    public function test_login_is_also_limited_per_ip_when_changing_username(): void
     {
         foreach (range(1, 20) as $i) {
-            $this->post('/login', ['email' => "a$i@example.com", 'password' => 'mal'])->assertRedirect();
+            $this->post('/login', ['username' => "persona$i", 'password' => 'mal'])->assertRedirect();
         }
-        $this->post('/login', ['email' => 'otro@example.com', 'password' => 'mal'])->assertTooManyRequests();
+        $this->post('/login', ['username' => 'otra', 'password' => 'mal'])->assertTooManyRequests();
     }
 
-    public function test_password_reset_does_not_reveal_which_emails_exist(): void
+    /** Crea la cuenta y devuelve el código que se enseña una sola vez. */
+    private function codeAfterSignUp(): string
     {
-        Notification::fake();
-        $user = User::factory()->create();
+        $this->signUp();
+        preg_match('/id="code"[^>]*>([0-9A-Z-]{23})</', $this->get('/codigo')->assertOk()->getContent(), $found);
 
-        $known = $this->from('/forgot-password')->post('/forgot-password', ['email' => $user->email]);
-        $status = session('status');
-        $unknown = $this->from('/forgot-password')->post('/forgot-password', ['email' => 'nadie@example.com']);
-
-        $this->assertSame($status, session('status'));
-        $this->assertSame($known->headers->get('Location'), $unknown->headers->get('Location'));
-        $unknown->assertSessionHasNoErrors();
-        Notification::assertSentTo($user, ResetPassword::class);
+        return $found[1];
     }
 
-    public function test_password_can_be_reset_once(): void
+    public function test_the_recovery_code_is_shown_until_it_is_saved_and_only_its_hash_is_kept(): void
     {
-        Notification::fake();
-        $user = User::factory()->create();
-        $this->post('/forgot-password', ['email' => $user->email]);
-        $token = Notification::sent($user, ResetPassword::class)->sole()->token;
-        $data = ['token' => $token, 'email' => $user->email, 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+        $code = $this->codeAfterSignUp();
+        $this->assertMatchesRegularExpression('/^([0-9A-HJKMNP-TV-Z]{5}-){3}[0-9A-HJKMNP-TV-Z]{5}$/', $code);
+        $this->assertStringStartsWith('$argon2id$', User::sole()->recovery_code);
 
-        $this->get("/reset-password/$token?email={$user->email}")->assertOk();
-        $this->post('/reset-password', $data)->assertRedirect('/login');
-        $this->assertTrue(Hash::check(self::PASSWORD, $user->fresh()->password));
-        $this->post('/reset-password', $data)->assertSessionHasErrors('email');
+        $this->assertStringContainsString('no-store', $this->get('/codigo')->headers->get('Cache-Control'));
+        $this->post('/codigo')->assertRedirect('/panel');
+        $this->get('/codigo')->assertRedirect('/panel');
+    }
+
+    public function test_the_code_recovers_the_account_once_and_closes_its_sessions(): void
+    {
+        $code = $this->codeAfterSignUp();
+        $this->post('/logout');
+        $user = User::sole();
+        DB::table('sessions')->insert(['id' => 'otra', 'user_id' => $user->id, 'payload' => '', 'last_activity' => time()]);
+        $data = ['username' => 'ALE.monte', 'recovery_code' => strtolower(str_replace('-', ' ', $code)), 'password' => 'otra frase bien larga', 'password_confirmation' => 'otra frase bien larga'];
+
+        $this->get('/recuperar')->assertOk();
+        $this->post('/recuperar', ['password' => 'corta', 'password_confirmation' => 'corta'] + $data)->assertSessionHasErrors('password');
+        $this->post('/recuperar', $data)->assertRedirect('/codigo');
+        $this->assertGuest();
+        $this->assertTrue(Hash::check('otra frase bien larga', $user->fresh()->password));
+        $this->assertDatabaseMissing('sessions', ['id' => 'otra']);
+
+        // El código usado ya no sirve, y se enseña uno nuevo.
+        $this->get('/codigo')->assertOk()->assertDontSee($code);
+        $this->post('/recuperar', $data)->assertSessionHasErrors('recovery_code');
+    }
+
+    public function test_recovery_does_not_reveal_which_accounts_exist(): void
+    {
+        User::factory()->create(['username' => 'existe', 'recovery_code' => Hash::make('A')]);
+        User::factory()->create(['username' => 'sincodigo']);
+        $data = ['recovery_code' => 'B', 'password' => self::PASSWORD, 'password_confirmation' => self::PASSWORD];
+
+        foreach (['existe', 'sincodigo', 'nadie'] as $username) {
+            $this->post('/recuperar', ['username' => $username] + $data)
+                ->assertSessionHasErrors(['recovery_code' => 'El usuario o el código no coinciden.']);
+        }
+    }
+
+    public function test_recovery_does_not_skip_the_second_step(): void
+    {
+        $code = $this->codeAfterSignUp();
+        User::sole()->forceFill(['two_factor_secret' => encrypt('ABCDEFGHIJKLMNOP'), 'two_factor_confirmed_at' => now()])->save();
+        $this->post('/logout');
+
+        $this->post('/recuperar', ['username' => 'ale.monte', 'recovery_code' => $code, 'password' => 'otra frase bien larga', 'password_confirmation' => 'otra frase bien larga']);
+        $this->post('/login', ['username' => 'ale.monte', 'password' => 'otra frase bien larga'])->assertRedirect('/two-factor-challenge');
+        $this->assertGuest();
+    }
+
+    public function test_a_new_code_asks_for_the_password_and_replaces_the_old_one(): void
+    {
+        $user = User::factory()->create(['recovery_code' => 'antigua']);
+        $this->actingAs($user)->post('/cuenta/codigo')->assertRedirect('/user/confirm-password');
+        $this->post('/user/confirm-password', ['password' => 'password']);
+
+        $this->get('/cuenta/codigo')->assertOk();
+        $this->post('/cuenta/codigo')->assertRedirect('/codigo');
+        $this->assertNotSame('antigua', $user->fresh()->recovery_code);
     }
 
     public function test_changing_the_password_requires_the_current_one_and_closes_other_sessions(): void
@@ -160,10 +207,10 @@ class AccountTest extends TestCase
 
         $this->post('/logout');
         $this->travel(2)->minutes();
-        $this->post('/login', ['email' => $user->email, 'password' => 'password'])->assertRedirect('/two-factor-challenge');
+        $this->post('/login', ['username' => $user->username, 'password' => 'password'])->assertRedirect('/two-factor-challenge');
         $this->assertGuest();
         $this->get('/panel')->assertRedirect('/login');
-        $this->post('/login', ['email' => $user->email, 'password' => 'password']);
+        $this->post('/login', ['username' => $user->username, 'password' => 'password']);
         $this->get('/two-factor-challenge')->assertOk();
         $this->post('/two-factor-challenge', ['recovery_code' => $user->fresh()->recoveryCodes()[0]])->assertRedirect();
         $this->assertAuthenticatedAs($user);
@@ -202,7 +249,7 @@ class AccountTest extends TestCase
         $this->post('/user/confirm-password', ['password' => 'password']);
         $data = json_decode($this->get('/cuenta/mis-datos')->assertOk()->streamedContent(), true);
 
-        $this->assertSame($user->email, $data['cuenta']['correo']);
+        $this->assertSame($user->username, $data['cuenta']['usuario']);
         $this->assertCount(1, $data['rankings']);
         $this->assertSame('Reseña 1', $data['rankings'][0]['canciones'][0]['resena']);
     }

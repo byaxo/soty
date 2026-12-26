@@ -1,4 +1,5 @@
 import { loadArt, spotifyUrl } from './art.js';
+import { isOwn, uploadCover, wirePhoto } from './cover.js';
 import { wireLenses } from './lens.js';
 import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
@@ -140,7 +141,16 @@ if (editor) {
     const list = editor.querySelector('[data-rows]');
     const live = editor.querySelector('[data-live]');
     const rows = () => [...list.children];
+    const token = editor.querySelector('[name="_token"]').value;
     let dirty = false;
+    // Fotos que aún están subiendo: guardar las espera.
+    const uploads = new Set();
+    const upload = (data) => {
+        const task = uploadCover(data, token);
+        const done = task.catch(() => {}).then(() => uploads.delete(done));
+        uploads.add(done);
+        return task;
+    };
 
     const refresh = () => {
         rows().forEach((row, i) => {
@@ -155,6 +165,12 @@ if (editor) {
             canvas.dataset.title = row.querySelector('[data-title-input]').value.trim();
             canvas.dataset.artist = row.querySelector('[data-artist-input]').value.trim();
             canvas.dataset.art = row.querySelector('[data-cover-input]').value;
+            const photo = row.querySelector('[data-photo]');
+            photo.hidden = !canvas.dataset.title;
+            photo.classList.toggle('photo--missing', !canvas.dataset.art);
+            const photoText = photo.querySelector('[data-photo-text]');
+            photoText.textContent = canvas.dataset.art ? 'Cambiar portada' : 'Poner portada';
+            photo.querySelector('input').setAttribute('aria-label', `${photoText.textContent} de ${canvas.dataset.title}`);
             const link = row.querySelector('[data-listen]');
             const listen = spotifyUrl({ cover: canvas.dataset.art });
             link.hidden = !listen;
@@ -190,11 +206,21 @@ if (editor) {
     list.addEventListener('input', (event) => {
         dirty = true;
         // Otro título ya no es la canción elegida: su portada no vale.
-        if (event.target.matches('[data-title-input]')) event.target.closest('[data-row]').querySelector('[data-cover-input]').value = '';
+        const cover = event.target.closest('[data-row]').querySelector('[data-cover-input]');
+        if (event.target.matches('[data-title-input]') && !isOwn(cover.value)) cover.value = '';
         if (!event.target.matches('textarea')) refresh();
     });
     rows().forEach((row) => {
         const field = (name) => row.querySelector(`[data-${name}-input]`);
+        wirePhoto(row.querySelector('[data-photo]'), {
+            done: async (data) => {
+                field('cover').value = await upload(data);
+                dirty = true;
+                live.textContent = `Portada puesta: ${field('title').value}`;
+                refresh();
+            },
+            failed: (message) => { row.querySelector('[data-photo-text]').textContent = message; },
+        });
         wireSearch(field('title'), editor.dataset, async (song) => {
             ['title', 'artist', 'cover'].forEach((name) => { field(name).value = song[name] ?? ''; });
             dirty = true;
@@ -227,7 +253,17 @@ if (editor) {
     // El top 5 hecho antes de tener cuenta pasa al formulario; se guarda cuando se pulse el botón.
     if ('draft' in editor.dataset && rows().every((row) => !row.querySelector('[data-title-input]').value)) {
         const { songs } = readDraft();
-        songs.forEach((song, i) => fill(rows()[i], song));
+        songs.forEach((song, i) => {
+            const own = isOwn(song.cover);
+            fill(rows()[i], own ? { ...song, cover: '' } : song);
+            // Hasta ahora la foto solo estaba en este navegador.
+            if (own) {
+                upload(song.cover).then(
+                    (cover) => { fill(rows()[i], { ...song, cover }); refresh(); },
+                    () => { live.textContent = rows()[i].querySelector('[data-photo-text]').textContent = 'La foto no se ha guardado. Vuelve a ponerla'; },
+                );
+            }
+        });
         if (songs.length) {
             dirty = true;
             editor.querySelector('[data-imported]').hidden = false;
@@ -235,7 +271,15 @@ if (editor) {
     }
     // Un alfabeto nuevo puede necesitar otra parte de la fuente: se carga al salir del campo.
     list.addEventListener('change', (event) => loadFonts(event.target.value).then(refresh));
-    editor.addEventListener('submit', () => { dirty = false; });
+    editor.addEventListener('submit', (event) => {
+        if (uploads.size) {
+            event.preventDefault();
+            live.textContent = 'Guardando tus portadas…';
+            Promise.all(uploads).then(() => editor.requestSubmit());
+            return;
+        }
+        dirty = false;
+    });
     addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
     refresh();
 }
@@ -274,3 +318,22 @@ document.querySelectorAll('[data-reveal]').forEach((button) => {
         button.setAttribute('aria-pressed', String(!visible));
     });
 });
+
+// Código de recuperación: copiarlo o guardarlo sin que salga del navegador.
+const code = document.querySelector('[data-code]');
+if (code) {
+    const say = (text) => { code.querySelector('[data-code-status]').textContent = text; };
+    const copy = code.querySelector('[data-code-copy]');
+    copy.hidden = !navigator.clipboard;
+    copy.addEventListener('click', () => navigator.clipboard.writeText(code.dataset.code).then(
+        () => { copy.textContent = 'Copiado'; say('Código copiado.'); },
+        () => say('No se ha podido copiar. Selecciónalo a mano.'),
+    ));
+    code.querySelector('[data-code-save]').addEventListener('click', () => {
+        const url = URL.createObjectURL(new Blob([`Código de recuperación de soty (${location.host}): ${code.dataset.code}\n`], { type: 'text/plain' }));
+        Object.assign(document.createElement('a'), { href: url, download: 'soty-codigo-de-recuperacion.txt' }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        say('Archivo guardado.');
+    });
+    code.hidden = false;
+}

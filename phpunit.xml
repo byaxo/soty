@@ -23,6 +23,7 @@
         <env name="ARGON_MEMORY" value="1024"/>
         <env name="ARGON_TIME" value="1"/>
         <env name="SOTY_MONTHLY_ALWAYS_OPEN" value="false"/>
+        <env name="SOTY_CATALOG" value="abierto"/>
         <env name="SPOTIFY_CLIENT_ID" value=""/>
         <env name="SPOTIFY_CLIENT_SECRET" value=""/>
         <env name="BROADCAST_CONNECTION" value="null"/>

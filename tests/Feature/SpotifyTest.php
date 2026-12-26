@@ -71,7 +71,7 @@ class SpotifyTest extends TestCase
         Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://api.spotify.com/v1/search')
             && $request->hasHeader('Authorization', 'Bearer token-de-prueba')
             && $request['type'] === 'track' && $request['limit'] === 10 && $request['market'] === 'ES');
-        Http::assertNotSent(fn (Request $request) => str_contains($request->url().$request->body(), $this->user->email) || $request->hasHeader('Cookie'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url().$request->body(), $this->user->username) || $request->hasHeader('Cookie'));
         $this->assertStringNotContainsString('token-de-prueba', Cache::get('spotify:token'));
     }
 
@@ -152,13 +152,13 @@ class SpotifyTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_without_keys_the_catalog_is_deezer_and_shows_no_spotify_brand(): void
+    public function test_without_keys_the_catalog_is_the_open_one_and_shows_no_spotify_brand(): void
     {
         config(['services.spotify.secret' => '']);
         $this->ranking($this->user);
 
-        $this->get('/panel/2026')->assertSee('data-source="Deezer"', false);
+        $this->get('/panel/2026')->assertSee('data-source="MusicBrainz"', false);
         $this->get('/panel')->assertDontSee('/spotify-black.svg');
-        $this->get('/seguridad')->assertSee('son de Deezer')->assertDontSee('Spotify');
+        $this->get('/seguridad')->assertSee('MusicBrainz')->assertDontSee('Spotify');
     }
 }

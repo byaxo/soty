@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""Genera database/catalog/songs.tsv.gz, el catálogo de canciones que lleva soty dentro.
+
+Fuentes abiertas, sin claves ni cuentas:
+  - MusicBrainz, "canonical data" (CC0): título, artista, disco e identificadores.
+  - ListenBrainz: cuántas veces se escucha cada canción, su año y qué disco tiene portada.
+
+Uso:  pip install duckdb zstandard
+      python3 tools/catalog.py CARPETA_DE_TRABAJO [volcado.tar.zst]
+
+El volcado (unos 2 GB) está en https://data.metabrainz.org/pub/musicbrainz/canonical_data/
+Tarda alrededor de una hora, casi toda en consultas a ListenBrainz dentro de su cupo. Se puede
+cortar y repetir: sigue por donde iba. Al terminar: php artisan catalog:build
+"""
+import gzip
+import io
+import json
+import sys
+import tarfile
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import duckdb
+import zstandard
+
+API = 'https://api.listenbrainz.org/1/'
+OUT = Path(__file__).resolve().parent.parent / 'database/catalog/songs.tsv.gz'
+MAX_SONGS = 220_000    # Las más escuchadas de todo el catálogo...
+BEST_OF = 4            # ...y las mejores de cada artista, aunque no lleguen: así entran los de aquí.
+WORKERS = 3
+
+# Para que la rejilla de éxitos no sea solo música en inglés.
+LATIN = {
+    'Spain', 'Mexico', 'Argentina', 'Colombia', 'Puerto Rico', 'Chile', 'Peru', 'Venezuela', 'Cuba',
+    'Dominican Republic', 'Uruguay', 'Ecuador', 'Bolivia', 'Paraguay', 'Panama', 'Costa Rica',
+    'Guatemala', 'Honduras', 'El Salvador', 'Nicaragua',
+}
+
+# Mirar los 32 millones de canciones serían demasiadas consultas para un servicio que se mantiene
+# con donaciones. Bastan los artistas con muchas escuchas por canción y los de discografía corta.
+WORTH_IT = "a.listens >= 5000 AND (a.listens >= 5000 * a.songs OR (a.songs <= 120 AND a.listens >= 300 * a.songs))"
+VERSIONS = r"(?i)[(\[-].*\b(live|remix|mix|karaoke|instrumental|acoustic|demo|version|edit|take|session|rehearsal|outtake|directo|vivo|commentary|interview)\b"
+
+resume_at = 0.0
+gate = threading.Lock()
+
+
+def ask(path, body):
+    """Una consulta, esperando cuando ListenBrainz dice que se acaba el cupo."""
+    global resume_at
+    for attempt in range(12):
+        time.sleep(max(0.0, resume_at - time.time()))
+        try:
+            request = urllib.request.Request(API + path, json.dumps(body).encode(), {'Content-Type': 'application/json', 'User-Agent': 'soty-catalog/1.0'})
+            with urllib.request.urlopen(request, timeout=90) as response:
+                data = json.load(response)
+                headers = response.headers
+        except urllib.error.HTTPError as error:
+            if error.code in (400, 401, 404):
+                raise
+            headers, data = error.headers, None
+        except (OSError, ValueError):
+            headers, data = {}, None
+        if data is None or int(headers.get('X-RateLimit-Remaining', 9)) < WORKERS:
+            with gate:
+                resume_at = max(resume_at, time.time() + float(headers.get('X-RateLimit-Reset-In', 1 + attempt)) + 0.2)
+        if data is not None:
+            return data
+    raise SystemExit(f'ListenBrainz no responde: {path}')
+
+
+def fetch(db, table, columns, pending, size, call):
+    """Pide lo que falte en lotes y lo va guardando."""
+    db.execute(f'CREATE TABLE IF NOT EXISTS {table} ({columns})')
+    ids = [row[0] for row in db.execute(pending).fetchall()]
+    chunks = [ids[i:i + size] for i in range(0, len(ids), size)]
+    print(f'{table}: {len(ids)} en {len(chunks)} consultas', flush=True)
+    with ThreadPoolExecutor(WORKERS) as pool:
+        for i in range(0, len(chunks), 30):
+            rows = [row for found in pool.map(call, chunks[i:i + 30]) for row in found]
+            db.execute('BEGIN')
+            # DuckDB inserta mucho más rápido desde un fichero que fila a fila.
+            path = work / 'batch.json'
+            path.write_text('\n'.join(json.dumps(row) for row in rows))
+            names = [column.split()[0] for column in columns.split(', ')]
+            types = ', '.join(f"{c.split()[0]}: '{c.split()[1]}'" for c in columns.split(', '))
+            db.execute(f"INSERT INTO {table} SELECT {', '.join(names)} FROM read_json('{path}', format='newline_delimited', columns={{{types}}})")
+            db.execute('COMMIT')
+            print(f'  {min(i + 30, len(chunks))}/{len(chunks)}', time.strftime('%H:%M:%S'), flush=True)
+
+
+def load(db, dump):
+    csv = work / 'canonical.csv'
+    if not csv.exists():
+        with open(dump, 'rb') as file, tarfile.open(fileobj=zstandard.ZstdDecompressor().stream_reader(file), mode='r|') as tar:
+            for member in tar:
+                if member.name.endswith('canonical_musicbrainz_data.csv'):
+                    with open(csv, 'wb') as target:
+                        source = tar.extractfile(member)
+                        while block := source.read(1 << 22):
+                            target.write(block)
+                    break
+    # De cada canción de un artista se queda una sola versión: la de su disco principal.
+    db.execute(f"""CREATE TABLE songs AS
+        SELECT recording_mbid AS id, recording_name AS title, artist_credit_name AS artist, release_name AS album,
+               split_part(trim(artist_mbids, '{{}}'), ',', 1) AS artist_id, combined_lookup AS lookup
+        FROM read_csv('{csv}', header=true, all_varchar=true)
+        QUALIFY row_number() OVER (PARTITION BY artist_credit_id, combined_lookup ORDER BY CAST(score AS BIGINT)) = 1""")
+    csv.unlink()
+
+
+def main(dump):
+    db = duckdb.connect(str(work / 'catalog.duckdb'))
+    if not db.execute("SELECT 1 FROM duckdb_tables() WHERE table_name = 'songs'").fetchone():
+        load(db, dump)
+    print('canciones:', db.execute('SELECT count(*), count(DISTINCT artist_id) FROM songs').fetchone(), flush=True)
+
+    fetch(db, 'artist_listens', 'id VARCHAR, listens BIGINT',
+          'SELECT artist_id FROM songs WHERE artist_id NOT IN (SELECT id FROM artist_listens) GROUP BY 1 HAVING count(*) > 1 ORDER BY 1', 1000,
+          lambda ids: [{'id': row['artist_mbid'], 'listens': row['total_listen_count'] or 0} for row in ask('popularity/artist', {'artist_mbids': ids})])
+
+    db.execute(f"""CREATE OR REPLACE TABLE candidates AS
+        SELECT id, artist_id, lookup FROM songs WHERE artist NOT LIKE '[%' AND NOT regexp_matches(title, '{VERSIONS}')""")
+    db.execute(f"""CREATE OR REPLACE TABLE candidates AS
+        SELECT c.*, a.listens AS artist_listens FROM candidates c
+        JOIN (SELECT id, listens, songs FROM artist_listens JOIN (SELECT artist_id, count(*) AS songs FROM candidates GROUP BY 1) ON artist_id = id) a
+        ON a.id = c.artist_id WHERE {WORTH_IT}""")
+
+    fetch(db, 'song_listens', 'id VARCHAR, listens BIGINT',
+          'SELECT id FROM candidates WHERE id NOT IN (SELECT id FROM song_listens) ORDER BY artist_listens DESC, id', 1000,
+          lambda ids: [{'id': row['recording_mbid'], 'listens': row['total_listen_count'] or 0} for row in ask('popularity/recording', {'recording_mbids': ids})])
+
+    def details(ids):
+        rows = ask('metadata/recording/', {'recording_mbids': ids, 'inc': 'artist release'})
+        for id in ids:
+            row = rows.get(id) or {}
+            release = row.get('release') or {}
+            artists = (row.get('artist') or {}).get('artists') or [{}]
+            date = (row.get('recording') or {}).get('first_release_date') or ''
+            yield {'id': id, 'cover': release.get('caa_release_mbid') if release.get('caa_id') else None,
+                   'year': int(date[:4]) if date[:4].isdigit() else release.get('year'), 'latin': int(artists[0].get('area') in LATIN)}
+
+    fetch(db, 'details', 'id VARCHAR, cover VARCHAR, year INTEGER, latin INTEGER',
+          f"""SELECT id FROM (
+                  SELECT c.id, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best
+                  FROM candidates c JOIN song_listens l ON l.id = c.id WHERE listens >= 100
+              ) WHERE (place <= {MAX_SONGS} OR best <= {BEST_OF}) AND id NOT IN (SELECT id FROM details)""", 500,
+          lambda ids: list(details(ids)))
+
+    # Agrupadas por artista y disco se comprimen mejor; el orden lo da la columna de escuchas.
+    rows = db.execute("""SELECT s.title, s.artist, s.album, d.cover, d.year, d.latin, l.listens
+        FROM details d JOIN songs s ON s.id = d.id JOIN song_listens l ON l.id = d.id
+        QUALIFY row_number() OVER (PARTITION BY s.lookup ORDER BY l.listens DESC, s.id) = 1
+        ORDER BY s.artist, s.album, s.title""").fetchall()
+    clean = lambda value: '' if value is None else ' '.join(str(value).split())
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    with open(OUT, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', compresslevel=9, mtime=0, filename='') as packed, io.TextIOWrapper(packed, 'utf-8', newline='\n') as text:
+        for row in rows:
+            text.write('\t'.join(map(clean, row)) + '\n')
+    print(f'{len(rows)} canciones, {sum(1 for r in rows if r[3])} con portada, {OUT.stat().st_size / 1e6:.1f} MB en {OUT}')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2:
+        raise SystemExit(__doc__)
+    work = Path(sys.argv[1])
+    work.mkdir(parents=True, exist_ok=True)
+    main(sys.argv[2] if len(sys.argv) > 2 else None)

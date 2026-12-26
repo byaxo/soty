@@ -9,7 +9,7 @@ class PublicPagesTest extends TestCase
 {
     public function test_public_pages_load_with_security_headers(): void
     {
-        foreach (['/', '/crear', '/login', '/register', '/forgot-password', '/terminos', '/seguridad'] as $url) {
+        foreach (['/', '/crear', '/login', '/register', '/recuperar', '/terminos', '/seguridad'] as $url) {
             $response = $this->get($url)->assertOk()
                 ->assertHeader('X-Frame-Options', 'DENY')
                 ->assertHeader('X-Content-Type-Options', 'nosniff');

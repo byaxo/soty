@@ -6,8 +6,8 @@ return [
 
     'guard' => 'web',
     'passwords' => 'users',
-    'username' => 'email',
-    'email' => 'email',
+    'username' => 'username',
+    'email' => 'username',
     'lowercase_usernames' => true,
     'home' => '/panel',
     'prefix' => '',
@@ -25,7 +25,6 @@ return [
 
     'features' => [
         Features::registration(),
-        Features::resetPasswords(),
         Features::updatePasswords(),
         Features::twoFactorAuthentication([
             'confirm' => true,

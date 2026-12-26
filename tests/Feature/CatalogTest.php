@@ -19,6 +19,8 @@ class CatalogTest extends TestCase
     {
         parent::setUp();
 
+        config(['soty.catalog' => 'deezer']);
+
         $this->at('2026-12-15 12:00');
         $this->user = User::factory()->create();
     }
@@ -84,7 +86,7 @@ class CatalogTest extends TestCase
 
         $this->getJson('/canciones?q=POTRA')->assertOk();
         Http::assertSentCount(1);
-        Http::assertSent(fn ($request) => ! str_contains($request->url(), $this->user->email) && ! $request->hasHeader('Cookie'));
+        Http::assertSent(fn ($request) => ! str_contains($request->url(), $this->user->username) && ! $request->hasHeader('Cookie'));
     }
 
     public function test_originals_come_before_remixes_unless_asked_for(): void

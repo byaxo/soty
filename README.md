@@ -2,7 +2,7 @@
 
 *Song of the year.* Haz el top 5 de tus canciones del año, escribe una reseña de cada una, elige la favorita, dedícale una frase y crea dos historias de Instagram. No hace falta cuenta: en `/crear` cualquiera lo hace en su navegador. Con cuenta se guarda y, los dos últimos días de cada mes, se abre además un top 5 mensual: la *sotm*.
 
-Laravel 13, Blade y JavaScript sin framework. PostgreSQL, PHP-FPM y Caddy en Docker.
+Gratis de principio a fin: sin claves, sin correo, sin servicios de pago y sin tope de usuarios. Laravel 13, Blade y JavaScript sin framework; PostgreSQL, PHP-FPM y Caddy en Docker.
 
 ## Arrancar con Docker
 
@@ -15,45 +15,36 @@ Abre <https://localhost>. El certificado local es autofirmado, así que el naveg
 
 Para probar el ranking mensual cualquier día, pon `SOTY_MONTHLY_ALWAYS_OPEN=true` en `.env` y repite `docker compose up -d`.
 
-### Conectar Spotify
+### En una Raspberry Pi
 
-Sin claves, el buscador usa Deezer. Para usar el catálogo y las portadas de Spotify:
+Sirve cualquiera con sistema de **64 bits** (Raspberry Pi 3 o posterior; mejor con 2 GB o más). Los pasos son los mismos. La primera construcción es la única lenta, porque compila PHP y prepara el buscador.
 
-1. Entra en <https://developer.spotify.com/dashboard> con una cuenta **Premium** y crea una app. Marca «Web API»; como «Redirect URI» vale `https://localhost`, porque no se usa.
-2. Copia el *Client ID* en `SPOTIFY_CLIENT_ID`, dentro de `.env`.
-3. Ejecuta `./docker/setup.sh` si no existe `docker/secrets/spotify_client_secret`, y pega dentro el *Client secret*.
-4. Repite `docker compose up -d --force-recreate app`.
+**Si los puertos 80 y 443 están libres.** Apunta el dominio a tu casa, abre los dos puertos en el router y pon en `.env`:
 
-Nadie tiene que vincular su cuenta de Spotify para buscar. Si algo falla, el motivo sale en `docker compose logs app`.
+```sh
+DOMAIN=tudominio.com
+BIND=0.0.0.0
+```
 
-Lo que piden sus [condiciones](https://developer.spotify.com/terms), su [política](https://developer.spotify.com/policy) y su [guía de diseño](https://developer.spotify.com/documentation/design), y ya está hecho: las portadas se ven enteras, sin nada encima, con el logo de Spotify y un enlace a cada canción; no se guardan imágenes; y su catálogo no se mezcla con el de Deezer. Lo que queda de tu parte:
+Caddy obtiene y renueva el certificado solo. Valen los dominios gratuitos, como los de DuckDNS.
 
-- Una app nueva está en el nivel *Personal*, pensado para pruebas (hasta 5 usuarios). Para abrir la web al público hay que pedir el nivel *Business*, que exige una empresa registrada y su aprobación.
-- No se puede cobrar por funciones que dependan de Spotify, ni usar «Wrapped» en el nombre.
-- Una imagen no puede llevar un enlace. Al publicar la historia, añade el *sticker* de enlace a la canción.
+**Si ya tienes un proxy o un túnel que pone el HTTPS** (Nginx Proxy Manager, Traefik, Cloudflare Tunnel, Tailscale Funnel…):
 
-### Publicarlo en Render
+```sh
+DOMAIN=tudominio.com
+SITE_ADDRESS=:8080
+TRUSTED_PROXIES=private_ranges
+HTTP_PORT=8088
+HTTPS_PORT=8449
+```
 
-[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/byaxo/soty)
+Apunta el proxy a `http://127.0.0.1:8088` y que conserve la cabecera `Host`. Si corre en otra máquina o en otro contenedor, cambia `BIND` por la IP de la Raspberry en tu red, pero **no abras ese puerto en el router**: quien llegase por ahí podría falsear su IP y saltarse los límites de intentos.
 
-`render.yaml` crea la web y su base de datos en Fráncfort, con HTTPS. El repositorio es privado, así que Render te pedirá permiso para leerlo. Pregunta también el titular y el contacto que salen en los términos.
+### Antes de abrirla al público
 
-El plan gratuito sirve para probar, no para quedarse:
-
-- La web se duerme tras 15 minutos sin visitas y tarda cerca de un minuto en despertar.
-- **La base de datos gratuita caduca a los 30 días** y, con ella, las cuentas y la propia web. Antes, cambia el plan de `soty-db` a uno de pago.
-- No puede enviar correo por SMTP: sin el plan de pago nadie puede recuperar su contraseña.
-
-Copia `APP_KEY` desde el panel de Render a un lugar seguro. Si usas tu propio dominio, añade `APP_URL=https://tudominio.com`.
-
-### Publicarlo en un servidor propio
-
-1. Apunta el dominio al servidor y abre los puertos 80 y 443.
-2. En `.env`: `DOMAIN=tudominio.com` y `BIND=0.0.0.0`. Caddy obtiene y renueva el certificado solo.
-3. Configura el correo (`MAIL_*` en `.env` y la contraseña en `docker/secrets/mail_password`). Sin él, nadie puede recuperar su contraseña.
-4. Rellena `SOTY_LEGAL_OWNER` y `SOTY_LEGAL_CONTACT`, y pide a un profesional que revise los términos. El texto incluido es un punto de partida.
-5. Revisa las condiciones de Spotify (arriba) o de la [API de Deezer](https://developers.deezer.com/termsofuse) para tu caso, sobre todo si la web va a dar ingresos. Las portadas pertenecen a sus titulares.
-6. Guarda copia de `docker/secrets/app_key` **fuera del servidor**. Sin esa clave no se pueden leer las reseñas, las dedicatorias ni los segundos pasos.
+1. Rellena `SOTY_LEGAL_OWNER` y `SOTY_LEGAL_CONTACT`: salen en los términos. El contacto puede ser un perfil o una página, no hace falta que sea un correo.
+2. Guarda copia de `docker/secrets/app_key` **fuera de la Raspberry**. Sin esa clave no se pueden leer las reseñas, las dedicatorias, las portadas propias ni los segundos pasos.
+3. Haz copias de la base de datos (abajo). Las tarjetas SD se estropean.
 
 Copia de seguridad de la base de datos:
 
@@ -61,7 +52,28 @@ Copia de seguridad de la base de datos:
 docker compose exec -T db sh -c 'PGPASSWORD=$(cat /run/secrets/db_password) pg_dump -U soty soty' > copia.sql
 ```
 
-Si pones un proxy o una CDN delante, configura `trusted_proxies` en Caddy: si no, todas las visitas compartirán IP y también los límites de intentos.
+## Canciones y portadas
+
+Todo sale de proyectos abiertos, sin claves, sin cuentas y sin tope de usuarios:
+
+- **Canciones**: las más escuchadas de [MusicBrainz](https://musicbrainz.org), que es de dominio público (CC0), ordenadas por escuchas de [ListenBrainz](https://listenbrainz.org). Van dentro del repositorio (`database/catalog/songs.tsv.gz`) y se buscan en tu servidor, al instante y sin internet.
+- **Lo que no esté**: las canciones nuevas, raras o mal escritas se preguntan a ListenBrainz en el momento.
+- **Todo lo demás**: el botón «Buscar en todo el catálogo» mira en MusicBrainz entero, unos 32 millones de canciones. Tarda dos o tres segundos. MusicBrainz admite una consulta por segundo para toda la web, y agradece que `SOTY_AGENT` lleve un contacto.
+- **Portadas**: del [Cover Art Archive](https://coverartarchive.org). Se descargan la primera vez que alguien las ve y se guardan, hasta 1 GB.
+- **Lo que falte**: cada persona puede crear una canción con su título, su versión y su portada, y poner o cambiar la portada de cualquier otra. La foto se recorta a 800 px en el navegador, que le quita los datos ocultos. Sin cuenta no sale del dispositivo; con cuenta se guarda cifrada en la base de datos y solo la ve su dueño.
+
+Tener los 32 millones en tu servidor ocuparía unos 5 GB, sin las portadas. No hace falta: se consultan gratis.
+
+Para poner el catálogo al día, por ejemplo una vez al año: `python3 tools/catalog.py CARPETA` (ver las instrucciones dentro), `php artisan catalog:build` y reconstruir la imagen.
+
+Los datos son libres; las portadas, no: son de sus discográficas y artistas, vengan de donde vengan. Enseñarlas para identificar una canción es lo habitual, pero no hay una licencia que lo cubra. MusicBrainz pide además que contribuyan los proyectos comerciales.
+
+### Otros catálogos
+
+- **Deezer**: `SOTY_CATALOG=deezer`. Gratis y sin claves, pero no es abierto; mira sus [condiciones](https://developers.deezer.com/termsofuse).
+- **Spotify**: pide una cuenta **Premium**, y una app nueva es de nivel *Personal*, hasta 5 usuarios. Para más hace falta el nivel *Business*, con empresa registrada. Si aun así lo quieres, crea una app en <https://developer.spotify.com/dashboard> con «Web API», copia el *Client ID* en `SPOTIFY_CLIENT_ID` y el *Client secret* en `docker/secrets/spotify_client_secret`, y repite `docker compose up -d --force-recreate app`. No se puede cobrar por funciones que dependan de Spotify ni usar «Wrapped» en el nombre.
+
+Al cambiar de catálogo, los rankings guardados conservan títulos y textos, pero no las portadas del anterior.
 
 ## Desarrollo sin Docker
 
@@ -72,6 +84,7 @@ cp .env.example .env
 composer install && npm install
 php artisan key:generate
 php artisan migrate
+php artisan catalog:build      # crea el buscador
 npm run build                  # o "npm run dev" en otra terminal
 php artisan serve
 ```
@@ -84,12 +97,14 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 
 | Capa | Qué hay |
 | --- | --- |
+| Correo | No se pide. La cuenta se recupera con un código de 100 bits, de un solo uso, del que solo se guarda la huella |
 | Contraseñas | Argon2id (64 MiB, 4 pasadas), 12 caracteres como mínimo y comprobación contra filtraciones con k-anonimato |
-| Acceso | Laravel Fortify, segundo paso TOTP opcional, 5 intentos por minuto por correo e IP y 20 por IP |
+| Acceso | Laravel Fortify, segundo paso TOTP opcional, 5 intentos por minuto por usuario e IP y 20 por IP |
 | Sesiones | En base de datos y cifradas; cookie `__Host-` con `Secure`, `HttpOnly` y `SameSite=Lax`; cambiar la contraseña cierra las demás |
-| Datos | Reseñas y dedicatorias cifradas con AES-256; cada consulta parte de la persona autenticada |
+| Datos | Reseñas, dedicatorias y portadas propias cifradas con AES-256; cada consulta parte de la persona autenticada |
 | Navegador | CSP sin `unsafe-inline` ni terceros, `frame-ancestors 'none'`, HSTS, `nosniff` |
-| Buscador | El servidor consulta Spotify o Deezer; solo acepta identificadores validados, comprueba que cada portada sea un JPEG y no la guarda |
+| Buscador | Se busca en el propio servidor. Las portadas solo se piden con identificadores validados y a servidores conocidos, y se comprueba que sean JPEG |
+| Portadas propias | Solo JPEG de hasta 200 KB y 1000 px, comprobados en el servidor; van cifradas a la base de datos, sin tocar el disco, y las de otra persona no existen |
 | Contenedores | Sin root, sistema de ficheros de solo lectura, sin *capabilities*, `no-new-privileges`, límites de memoria y procesos |
 | Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
 | Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
@@ -105,6 +120,12 @@ El objetivo es WCAG 2.2 AA. Todo se maneja con teclado, los cambios se anuncian 
 - `resources/js/type.js`: las letras que llenan portadas, carteles e historias, y los colores de cada canción.
 - `resources/js/art.js`: carga las portadas y saca de ellas los colores del fondo.
 - `resources/js/glass.js` y `lens.js`: el vidrio de las historias (WebGL) y el de la web (CSS, con refracción solo en Chromium).
-- `resources/js/search.js` y `app/Support/Catalog/`: el buscador de canciones. `Spotify.php` y `Deezer.php` son los dos catálogos posibles.
+- `resources/js/search.js` y `app/Support/Catalog/`: el buscador de canciones. `SongIndex.php` es el buscador propio y `MusicBrainz.php`, el catálogo abierto; `Deezer.php` y `Spotify.php` son las alternativas.
+- `app/Support/RecoveryCode.php`: el código que sustituye al correo.
 - `resources/js/maker.js`, `tiles.js` y `draft.js`: el recorrido sin cuenta, la rejilla de portadas y lo que se guarda en el navegador.
+- `resources/js/cover.js` y `OwnCoverController.php`: las portadas que pone cada persona.
 - `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).
+
+## Licencia
+
+El código es libre, con licencia [MIT](LICENSE). El catálogo de canciones es CC0. El logo de Spotify es de Spotify.

@@ -7,20 +7,22 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Lottery;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Búsqueda de canciones y portadas. Todo pasa por aquí: el navegador nunca habla con el
- * servicio de música, y a este solo le llega lo buscado, sin datos de quién busca.
+ * catálogo, y si hay que preguntar fuera solo sale lo buscado, sin datos de quién busca.
  *
- * Se usa un único servicio cada vez: Spotify no permite mezclar su contenido con otros.
+ * Se usa un único catálogo cada vez: Spotify no permite mezclar su contenido con otros.
  */
 class Catalog
 {
-    /** Identificador de Spotify (22) o de Deezer (32). */
-    public const COVER = '/^(?:[0-9A-Za-z]{22}|[0-9a-f]{32})$/D';
+    /** Identificador de una portada propia, de MusicBrainz (con guiones), de Spotify (22) o de Deezer (32). */
+    public const COVER = '/^(?:propia-[0-9a-z]{26}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9A-Za-z]{22}|[0-9a-f]{32})$/D';
 
     public const COVER_SIZES = [250, 500, 1000];
 
@@ -29,28 +31,33 @@ class Catalog
 
     private const RESULTS = 12;
 
+    private const DEEP_RESULTS = 48;
+
     private const POPULAR = 24;
 
     private const MAX_COVER_BYTES = 2_000_000;
 
+    /** Lo que pueden ocupar las portadas guardadas: unas 15.000. */
+    private const MAX_STORED_BYTES = 1_000_000_000;
+
     public function __construct(private Source $source) {}
 
-    public function name(): string
+    public function source(): Source
     {
-        return $this->source->name();
+        return $this->source;
     }
 
     /**
      * @return list<array{title: string, artist: string, album: string, cover: ?string}>|null null si el catálogo no responde
      */
-    public function search(string $query): ?array
+    public function search(string $query, bool $deep = false): ?array
     {
         return $this->remember(
-            hash('sha256', Str::lower(Str::squish($query))),
-            fn () => $this->source->tracks($query),
+            $this->source->isOpen() ? null : hash('sha256', Str::lower(Str::squish($query))),
+            fn () => $this->source->tracks(Str::lower(Str::squish($query)), $deep),
             fn (Collection $songs) => $songs
                 ->when(! preg_match(self::VERSIONS, $query), fn ($songs) => $songs->sortBy(fn (array $song) => preg_match(self::VERSIONS, $song['title'])))
-                ->take(self::RESULTS),
+                ->take($deep ? self::DEEP_RESULTS : self::RESULTS),
         );
     }
 
@@ -61,20 +68,20 @@ class Catalog
      */
     public function popular(): ?array
     {
-        return $this->remember('popular', $this->source->popular(...), fn (Collection $songs) => $songs->whereNotNull('cover')->take(self::POPULAR));
+        return $this->remember($this->source->isOpen() ? null : 'popular', $this->source->popular(...), fn (Collection $songs) => $songs->whereNotNull('cover')->take(self::POPULAR));
     }
 
     /**
-     * Pide canciones al servicio, las limpia y las guarda un día. Los fallos no se guardan.
+     * Pide canciones al servicio, las limpia y, si hay clave, las guarda un día. Los fallos no se guardan.
      *
      * @param  Closure(): ?array  $fetch
      * @param  Closure(Collection): Collection  $choose
      */
-    private function remember(string $key, Closure $fetch, Closure $choose): ?array
+    private function remember(?string $key, Closure $fetch, Closure $choose): ?array
     {
-        $key = 'catalog:'.$this->name().':'.$key;
+        $key = $key === null ? null : 'catalog:'.$this->source->name().':'.$key;
 
-        if (is_array($cached = Cache::get($key))) {
+        if ($key !== null && is_array($cached = Cache::get($key))) {
             return $cached;
         }
 
@@ -99,15 +106,17 @@ class Catalog
             ->unique(fn (array $song) => Str::lower($song['title'].'|'.$song['artist'])))
             ->values()->all();
 
-        Cache::put($key, $songs, now()->addDay());
+        if ($key !== null) {
+            Cache::put($key, $songs, now()->addDay());
+        }
         $this->sweep();
 
         return $songs;
     }
 
     /**
-     * Descarga una portada sin guardarla. La dirección sale de un identificador validado y
-     * de un servidor conocido: nadie puede hacer que el nuestro visite otra web.
+     * Una portada. La dirección sale de un identificador validado y de servidores conocidos:
+     * nadie puede hacer que el nuestro visite otra web. Solo se guardan las del catálogo abierto.
      */
     public function coverImage(string $cover, int $size): ?string
     {
@@ -115,16 +124,67 @@ class Catalog
             return null;
         }
 
+        $file = $this->source->isOpen() ? config('soty.covers').'/'.substr($cover, 0, 2)."/$cover-$size.jpg" : null;
+
+        if ($file !== null && is_file($file)) {
+            return file_get_contents($file);
+        }
+
         try {
             $url = $this->source->imageUrl($cover, $size);
-            $response = $url === null ? null : Http::timeout(6)->connectTimeout(2)->withoutRedirecting()->get($url);
+            $image = $url === null ? null : $this->download($url);
         } catch (ConnectionException) {
             return null;
         }
 
-        $image = $response?->ok() ? $response->body() : '';
+        if ($image !== null && $file !== null) {
+            $this->store($file, $image);
+        }
 
-        return str_starts_with($image, "\xFF\xD8\xFF") && strlen($image) <= self::MAX_COVER_BYTES ? $image : null;
+        return $image;
+    }
+
+    /** Sigue los saltos uno a uno, y solo por HTTPS y dentro de los servidores del catálogo. */
+    private function download(string $url): ?string
+    {
+        for ($hops = 0; $hops < 4; $hops++) {
+            $parts = parse_url($url);
+
+            if (($parts['scheme'] ?? '') !== 'https' || isset($parts['port']) || ! $this->source->serves($parts['host'] ?? '')) {
+                return null;
+            }
+
+            $response = Http::timeout(8)->connectTimeout(3)->withoutRedirecting()->withUserAgent(config('soty.agent'))
+                ->retry(2, 300, fn (?Throwable $error) => $error instanceof ConnectionException, throw: false)->get($url);
+
+            if (! $response->redirect()) {
+                $image = $response->ok() ? $response->body() : '';
+
+                return str_starts_with($image, "\xFF\xD8\xFF") && strlen($image) <= self::MAX_COVER_BYTES ? $image : null;
+            }
+
+            $url = $response->header('Location');
+        }
+
+        return null;
+    }
+
+    private function store(string $file, string $image): void
+    {
+        File::ensureDirectoryExists(dirname($file));
+        File::replace($file, $image);
+
+        // De vez en cuando se tiran las más antiguas, para no llenar el disco.
+        Lottery::odds(1, 200)->winner(function () {
+            $files = collect(File::allFiles(config('soty.covers')))->sortByDesc->getMTime();
+            $used = 0;
+
+            foreach ($files as $stored) {
+                if (($used += $stored->getSize()) > self::MAX_STORED_BYTES) {
+                    File::delete($stored->getPathname());
+                }
+            }
+        })->choose();
     }
 
     /** Las búsquedas son públicas: de vez en cuando se borran las caducadas para que la tabla no crezca sin fin. */

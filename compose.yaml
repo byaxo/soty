@@ -17,10 +17,11 @@ services:
     depends_on:
       app: { condition: service_healthy }
     environment:
-      SITE_ADDRESS: ${DOMAIN:-localhost}
+      SITE_ADDRESS: ${SITE_ADDRESS:-${DOMAIN:-localhost}}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-127.0.0.1/32}
     ports:
-      - "${BIND:-127.0.0.1}:80:8080"
-      - "${BIND:-127.0.0.1}:443:8443"
+      - "${BIND:-127.0.0.1}:${HTTP_PORT:-80}:8080"
+      - "${BIND:-127.0.0.1}:${HTTPS_PORT:-443}:8443"
     volumes:
       - caddy_data:/data
       - caddy_config:/config
@@ -53,18 +54,17 @@ services:
       SESSION_ENCRYPT: "true"
       SESSION_SECURE_COOKIE: "true"
       SESSION_COOKIE: __Host-soty
-      MAIL_MAILER: ${MAIL_MAILER:-log}
-      MAIL_HOST: ${MAIL_HOST:-}
-      MAIL_PORT: ${MAIL_PORT:-587}
-      MAIL_USERNAME: ${MAIL_USERNAME:-}
-      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hola@example.com}
-      MAIL_FROM_NAME: soty
+      SOTY_CATALOG: ${SOTY_CATALOG:-abierto}
+      SOTY_COVERS: /srv/covers
+      SOTY_AGENT: ${SOTY_AGENT:-}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_MARKET: ${SPOTIFY_MARKET:-ES}
       SOTY_LEGAL_OWNER: ${SOTY_LEGAL_OWNER:-}
       SOTY_LEGAL_CONTACT: ${SOTY_LEGAL_CONTACT:-}
       SOTY_MONTHLY_ALWAYS_OPEN: ${SOTY_MONTHLY_ALWAYS_OPEN:-false}
-    secrets: [app_key, db_password, mail_password, spotify_client_secret]
+    secrets: [app_key, db_password, spotify_client_secret]
+    volumes:
+      - covers:/srv/covers
     tmpfs:
       - /tmp
       - /srv/soty/storage:uid=82,gid=82,mode=0700
@@ -102,6 +102,7 @@ networks:
 
 volumes:
   db_data:
+  covers:
   caddy_data:
   caddy_config:
 
@@ -112,7 +113,5 @@ secrets:
     file: ./docker/secrets/db_admin_password
   db_password:
     file: ./docker/secrets/db_password
-  mail_password:
-    file: ./docker/secrets/mail_password
   spotify_client_secret:
     file: ./docker/secrets/spotify_client_secret

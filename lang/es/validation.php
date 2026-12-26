@@ -6,7 +6,6 @@ return [
     'between' => ['numeric' => 'El valor de :attribute no es válido.'],
     'confirmed' => 'Las dos contraseñas no coinciden.',
     'current_password' => 'La contraseña no es correcta.',
-    'email' => 'Escribe un correo válido.',
     'in' => 'Elige una de tus cinco canciones.',
     'integer' => 'El valor de :attribute no es válido.',
     'max' => [
@@ -21,16 +20,18 @@ return [
     'required_with' => 'Falta :attribute.',
     'string' => 'El formato de :attribute no es válido.',
     'timezone' => 'Elige una zona horaria de la lista.',
-    'unique' => 'Ya hay una cuenta con ese correo.',
+    'unique' => 'Ese usuario ya está cogido. Prueba con otro.',
 
     'custom' => [
+        'username' => ['regex' => 'Usa solo letras sin tilde, números, puntos y guiones.'],
         'winner_position' => ['required' => 'Elige una de tus cinco canciones.'],
     ],
 
     'attributes' => [
         'name' => 'tu nombre',
-        'email' => 'tu correo',
+        'username' => 'tu usuario',
         'password' => 'la contraseña',
+        'recovery_code' => 'el código de recuperación',
         'current_password' => 'tu contraseña actual',
         'timezone' => 'tu zona horaria',
         'dedication' => 'la dedicatoria',

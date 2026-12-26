@@ -19,3 +19,6 @@ bootstrap/cache/*.php
 database/*.sqlite*
 tests
 README.md
+database/catalog/*.sqlite*
+storage/app/covers
+tools

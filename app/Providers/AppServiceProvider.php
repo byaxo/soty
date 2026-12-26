@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Support\Catalog\Deezer;
+use App\Support\Catalog\MusicBrainz;
+use App\Support\Catalog\SongIndex;
 use App\Support\Catalog\Source;
 use App\Support\Catalog\Spotify;
 use App\Support\Period;
@@ -15,11 +17,17 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Con las claves de Spotify, todo sale de Spotify; sin ellas, de Deezer.
+        $this->app->singleton(SongIndex::class, fn () => new SongIndex(config('soty.index')));
+
+        // El catálogo abierto, salvo que se elija otro.
         $this->app->bind(Source::class, function () {
             ['id' => $id, 'secret' => $secret, 'market' => $market] = config('services.spotify');
 
-            return filled($id) && filled($secret) ? new Spotify($id, $secret, $market) : new Deezer;
+            return match (true) {
+                filled($id) && filled($secret) => new Spotify($id, $secret, $market),
+                config('soty.catalog') === 'deezer' => new Deezer,
+                default => new MusicBrainz($this->app->make(SongIndex::class)),
+            };
         });
     }
 

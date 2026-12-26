@@ -2,8 +2,7 @@
     <form method="post" action="{{ route('register.store') }}">
         @csrf
         <input type="hidden" name="timezone" data-timezone>
-        <x-field name="name" label="Nombre" maxlength="40" autocomplete="nickname" required autofocus hint="Es la firma que saldrá en tus historias." />
-        <x-field name="email" label="Correo" type="email" autocomplete="username" required />
+        <x-field name="username" label="Usuario" minlength="3" maxlength="30" pattern="[A-Za-z0-9._\-]+" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus hint="Letras sin tilde, números, puntos y guiones. No pedimos correo." />
         <x-field name="password" label="Contraseña" type="password" autocomplete="new-password" minlength="12" maxlength="128" required hint="Al menos 12 caracteres. Una frase larga funciona mejor que símbolos raros." />
         <x-field name="password_confirmation" label="Repite la contraseña" type="password" autocomplete="new-password" required />
         <div>

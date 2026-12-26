@@ -1,15 +1,16 @@
 // Portadas reales. Llegan por nuestro propio servidor (/portadas), así que el lienzo puede
 // leerlas: de cada una salen los tres tonos del degradado de su canción.
 
+import { coverUrl as url } from './cover.js';
+
 const SMALL = 500;
 const LARGE = 1000;
 const loaded = new Map();
 const pending = new Map();
 
-/** Spotify identifica con 22 caracteres; Deezer, con 32. */
+/** Solo los identificadores de Spotify tienen 22 caracteres. */
 export const spotifyUrl = ({ cover }) => (cover?.length === 22 ? `https://open.spotify.com/track/${cover}` : null);
 
-const url = (cover, size) => `/portadas/${cover}/${size}`;
 
 function load(cover, size) {
     const src = url(cover, size);

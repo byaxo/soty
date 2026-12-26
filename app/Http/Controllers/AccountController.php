@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OwnCover;
 use App\Models\Ranking;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -54,8 +55,8 @@ class AccountController extends Controller
 
         $data = [
             'cuenta' => [
+                'usuario' => $user->username,
                 'nombre' => $user->name,
-                'correo' => $user->email,
                 'zona_horaria' => $user->timezone,
                 'alta' => $user->created_at->toIso8601String(),
                 'terminos_aceptados' => $user->terms_accepted_at->toIso8601String(),
@@ -79,6 +80,7 @@ class AccountController extends Controller
                 'favorita' => $ranking->winner_position,
                 'dedicatoria' => $ranking->dedication,
             ]),
+            'portadas_propias' => $user->ownCovers()->get()->mapWithKeys(fn (OwnCover $cover) => [$cover->id => 'data:image/jpeg;base64,'.$cover->image]),
         ];
 
         return response()->streamDownload(
@@ -96,8 +98,8 @@ class AccountController extends Controller
 
         DB::transaction(function () use ($request, $user) {
             $this->sessions($request)->delete();
-            DB::table('password_reset_tokens')->where('email', $user->email)->delete();
             $user->rankings()->delete();
+            $user->ownCovers()->delete();
             $user->delete();
         });
 

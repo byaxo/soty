@@ -1,5 +1,6 @@
 // Página /crear: todo el recorrido sin cuenta, en una sola pantalla.
 
+import { coverUrl, wirePhoto } from './cover.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
 import { paintStory, wireStoryActions } from './stories.js';
 import { sameSong, wireTiles } from './tiles.js';
@@ -66,6 +67,18 @@ export function wireMaker(root, { wall, paintCovers }) {
         part('winner').checked = draft.winner === i + 1;
         part('winner').addEventListener('change', () => { draft.winner = i + 1; update(false); });
         for (const [key, label] of [['up', 'Subir'], ['down', 'Bajar'], ['remove', 'Quitar']]) part(key).setAttribute('aria-label', `${label} ${song.title}`);
+        part('photo-text').textContent = song.cover ? 'Cambiar portada' : 'Poner portada';
+        part('photo').querySelector('input').setAttribute('aria-label', `${part('photo-text').textContent} de ${song.title}`);
+        part('photo').classList.toggle('photo--missing', !song.cover);
+        wirePhoto(part('photo'), {
+            done: (data) => {
+                song.cover = data;
+                update();
+                say(`Portada puesta: ${song.title}`);
+                slots.children[draft.songs.indexOf(song)]?.querySelector('[data-photo] input').focus();
+            },
+            failed: say,
+        });
         part('up').disabled = i === 0;
         part('down').disabled = i === draft.songs.length - 1;
         part('up').addEventListener('click', () => move(i, -1));
@@ -99,7 +112,7 @@ export function wireMaker(root, { wall, paintCovers }) {
             slots.replaceChildren(...songs.map(slotOf));
             trayList.replaceChildren(...Array.from({ length: SIZE }, (_, i) => {
                 const item = document.createElement('li');
-                if (songs[i]?.cover) item.append(Object.assign(new Image(), { src: `/portadas/${songs[i].cover}/250`, alt: '' }));
+                if (songs[i]?.cover) item.append(Object.assign(new Image(), { src: coverUrl(songs[i].cover, 250), alt: '' }));
                 else item.textContent = i + 1;
                 item.classList.toggle('is-set', Boolean(songs[i]));
                 return item;
@@ -118,20 +131,45 @@ export function wireMaker(root, { wall, paintCovers }) {
         }
     };
 
-    const tiles = wireTiles(root.querySelector('[data-tiles]'), { pick: toggle, picked: placeOf, input });
+    const tiles = wireTiles(root.querySelector('[data-tiles]'), { pick: toggle, picked: placeOf, input, custom: (text) => {
+        const box = root.querySelector('.byhand');
+        box.open = true;
+        const [title, artist] = ['title', 'artist'].map((key) => box.querySelector(`[name="${key}"]`));
+        title.value ||= text;
+        box.scrollIntoView({ block: 'center' });
+        (title.value === text ? artist : title).focus({ preventScroll: true });
+    } });
 
     [[dedication, 'dedication'], [name, 'name']].forEach(([field, key]) => {
         field.value = draft[key];
         field.addEventListener('input', () => { draft[key] = field.value.trim(); update(false); });
     });
-    find('byhand').addEventListener('submit', (event) => {
+    // Canción a medida: título, artista, versión y portada los pone la persona.
+    const custom = find('byhand');
+    const [photo, preview, note] = ['photo', 'photo-preview', 'byhand-note'].map(find);
+    let cover = null;
+    const setCover = (data) => {
+        cover = data;
+        preview.hidden = !data;
+        if (data) preview.src = data;
+        else preview.removeAttribute('src');
+        photo.querySelector('[data-photo-text]').textContent = data ? 'Cambiar portada' : 'Poner portada';
+    };
+    const tell = (message) => { note.textContent = message; };
+    wirePhoto(photo, { done: (data) => { setCover(data); tell('Portada lista.'); }, failed: tell });
+    custom.addEventListener('submit', (event) => {
         event.preventDefault();
-        const song = Object.fromEntries([...new FormData(event.target)].map(([key, value]) => [key, value.trim()]));
-        if (!song.title || !song.artist) return;
-        if (placeOf(song)) return say('Esa canción ya está en tu top 5.');
+        const text = (key) => custom.elements[key].value.trim();
+        const version = text('version').replace(/^\((.*)\)$/, '$1');
+        const song = { title: `${text('title')}${version ? ` (${version})` : ''}`.slice(0, 120), artist: text('artist'), cover };
+        if (!text('title') || !song.artist) return;
+        if (placeOf(song)) return tell('Esa canción ya está en tu top 5.');
         toggle(song);
-        if (placeOf(song)) event.target.reset();
-        event.target.querySelector('input').focus();
+        if (!placeOf(song)) return tell('Ya tienes cinco. Quita una para añadir esta.');
+        custom.reset();
+        setCover(null);
+        tell(`Añadida: ${song.title}`);
+        custom.elements.title.focus();
     });
     find('reset').addEventListener('click', () => {
         clearDraft();

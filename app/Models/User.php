@@ -4,23 +4,19 @@ namespace App\Models;
 
 use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Illuminate\Notifications\Notifiable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
-use function Illuminate\Support\defer;
-
-#[Fillable(['name', 'email', 'password', 'timezone'])]
-#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
+#[Fillable(['name', 'username', 'password', 'timezone'])]
+#[Hidden(['password', 'recovery_code', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, TwoFactorAuthenticatable;
+    use HasFactory, TwoFactorAuthenticatable;
 
     protected function casts(): array
     {
@@ -37,18 +33,15 @@ class User extends Authenticatable
         return $this->hasMany(Ranking::class);
     }
 
+    /** @return HasMany<OwnCover, $this> */
+    public function ownCovers(): HasMany
+    {
+        return $this->hasMany(OwnCover::class);
+    }
+
     /** La hora que es ahora mismo para esta persona. */
     public function localNow(): CarbonImmutable
     {
         return CarbonImmutable::now($this->timezone);
-    }
-
-    /**
-     * El correo sale después de responder: así la página tarda lo mismo
-     * tanto si la cuenta existe como si no.
-     */
-    public function sendPasswordResetNotification($token): void
-    {
-        defer(fn () => $this->notify(new ResetPassword($token)));
     }
 }

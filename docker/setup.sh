@@ -19,7 +19,6 @@ create() {
 create app_key "base64:$(random)"
 create db_admin_password "$(random | tr '+/' '-_')"
 create db_password "$(random | tr '+/' '-_')"
-create mail_password ""
 create spotify_client_secret ""
 
 if [ ! -e ../.env ]; then

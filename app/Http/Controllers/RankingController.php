@@ -41,7 +41,7 @@ class RankingController extends Controller
             'period' => $period,
             'ranking' => $ranking,
             'rows' => $this->rows($request, $ranking),
-            'source' => $catalog->name(),
+            'source' => $catalog->source()->name(),
         ]);
     }
 

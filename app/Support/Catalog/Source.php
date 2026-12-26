@@ -9,12 +9,22 @@ interface Source
 {
     public function name(): string;
 
+    /** Su página, para enlazarla en los textos legales. */
+    public function url(): string;
+
     /**
+     * Si es un catálogo abierto que se busca en este servidor. Entonces no hace falta recordar
+     * las búsquedas, y las portadas se guardan para no pedirlas cada vez.
+     */
+    public function isOpen(): bool;
+
+    /**
+     * @param  bool  $deep  buscar en todo el catálogo, aunque tarde más. Solo en los abiertos
      * @return list<array{title: mixed, artist: mixed, album: mixed, cover: mixed}>|null null si no responde
      *
      * @throws ConnectionException
      */
-    public function tracks(string $query): ?array;
+    public function tracks(string $query, bool $deep = false): ?array;
 
     /**
      * Éxitos para empezar, con la misma forma que tracks(). Vacío si el servicio no lo ofrece.
@@ -28,8 +38,11 @@ interface Source
     /** Si el identificador de portada tiene el formato de este servicio. */
     public function owns(string $cover): bool;
 
+    /** Si ese servidor es de los que reparten sus imágenes. No se visita ningún otro. */
+    public function serves(string $host): bool;
+
     /**
-     * Dirección de la imagen, siempre en el servidor de imágenes de este servicio.
+     * Dirección de la imagen, siempre en un servidor de los que acepta serves().
      *
      * @throws ConnectionException
      */

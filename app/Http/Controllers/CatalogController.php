@@ -13,7 +13,7 @@ class CatalogController extends Controller
     {
         $query = $request->validate(['q' => ['required', 'string', 'min:2', 'max:120']])['q'];
 
-        return $this->songs($catalog->search($query));
+        return $this->songs($catalog->search($query, $request->boolean('todo') && $catalog->source()->isOpen()));
     }
 
     public function popular(Catalog $catalog): JsonResponse

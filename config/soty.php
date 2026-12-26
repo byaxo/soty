@@ -11,10 +11,20 @@ return [
     // Solo para pruebas: deja abierta siempre la edición del mes en curso.
     'monthly_always_open' => (bool) env('SOTY_MONTHLY_ALWAYS_OPEN', false),
 
+    // De dónde salen canciones y portadas: "abierto" (MusicBrainz) o "deezer". Con claves de Spotify manda Spotify.
+    'catalog' => env('SOTY_CATALOG', 'abierto'),
+
+    // Cómo se presenta soty a MusicBrainz. Agradecen un contacto: "soty/1.0 ( https://tudominio.com )".
+    'agent' => env('SOTY_AGENT') ?: 'soty/1.0',
+
+    // El buscador que crea «php artisan catalog:build», y dónde se guardan las portadas del catálogo abierto.
+    'index' => database_path('catalog/songs.sqlite'),
+    'covers' => env('SOTY_COVERS') ?: storage_path('app/covers'),
+
     // Datos que aparecen en los textos legales. Rellénalos antes de publicar.
     'legal' => [
         'owner' => env('SOTY_LEGAL_OWNER') ?: '[nombre del titular]',
-        'contact' => env('SOTY_LEGAL_CONTACT') ?: '[correo de contacto]',
+        'contact' => env('SOTY_LEGAL_CONTACT') ?: '[contacto]',
         'updated_at' => '2026-12-26',
     ],
 

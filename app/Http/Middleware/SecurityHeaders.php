@@ -31,7 +31,7 @@ class SecurityHeaders
         if ($request->routeIs('covers.show') && $response->isOk()) {
             // Las portadas son públicas: una hora en el navegador evita pedirlas en cada página.
             $response->headers->set('Cache-Control', 'private, max-age=3600');
-        } elseif ($request->hasSession() && $request->user()) {
+        } elseif ($request->hasSession() && ($request->user() || $request->routeIs('recovery.*'))) {
             // Nada personal debe quedar en la caché del navegador ni en la de un proxy.
             $response->headers->set('Cache-Control', 'no-store, private');
         }

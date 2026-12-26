@@ -3,7 +3,7 @@
         <x-steps :period="$period" :ranking="$ranking" :step="1" />
         <div class="page-head">
             <h1>Tu top 5 de {{ $period->label() }}</h1>
-            <p class="lead">Busca cada canción por su título y elígela para traer su portada. Si no aparece, escríbela a mano.</p>
+            <p class="lead">Busca cada canción por su título y elígela para traer su portada. Si no aparece o no es tu versión, escríbela a mano y ponle tú la portada.</p>
         </div>
 
         <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ $source }}" @if (! $period->isMonthly()) data-draft @endif>
@@ -24,8 +24,10 @@
                             <div class="field">
                                 <label for="title-{{ $i }}">Canción</label>
                                 <input class="input" id="title-{{ $i }}" name="songs[{{ $i }}][title]" value="{{ $row['title'] }}" maxlength="120" autocomplete="off" placeholder="Busca por título o artista" data-title-input @error("songs.$i.title") aria-invalid="true" aria-describedby="title-{{ $i }}-error" @enderror>
+                                @error("songs.$i.cover")<p class="error">{{ $message }}</p>@enderror
                                 @error("songs.$i.title")<p class="error" id="title-{{ $i }}-error">{{ $message }}</p>@enderror
                                 <a class="listen" href="https://open.spotify.com" target="_blank" rel="noopener noreferrer" data-listen hidden>Escuchar en <img src="/spotify-black.svg" alt="Spotify" width="77" height="21"></a>
+                                <x-photo data-photo />
                             </div>
                             <div class="field">
                                 <label for="artist-{{ $i }}">Artista</label>

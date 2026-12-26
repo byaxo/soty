@@ -53,18 +53,22 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
     };
 
     const choose = (index) => {
+        // La última fila no es una canción: amplía la búsqueda.
+        if (index === songs.length) return search(true);
         close();
         pick(songs[index]);
     };
 
-    const show = (found, message) => {
+    const show = (found, message, deeper = false) => {
         songs = found;
         list.replaceChildren(...songs.map((song, i) => {
             const image = element('img', { alt: '', width: 48, height: 48, src: song.cover ? `/portadas/${song.cover}/250` : '/favicon.svg' });
+            image.addEventListener('error', () => { image.src = '/favicon.svg'; }, { once: true });
             return element('li', { id: `${id}-${i}`, role: 'option' }, image, element('span', {},
                 element('strong', { textContent: song.title }),
                 element('small', { textContent: song.album && song.album !== song.title ? `${song.artist}, en ${song.album}` : song.artist })));
         }));
+        if (deeper) list.append(element('li', { id: `${id}-${songs.length}`, role: 'option', className: 'results__more', textContent: '¿No es ninguna? Buscar en todo el catálogo' }));
         note.textContent = message;
         // El logo de Spotify ya dice su nombre.
         if (songs.length && source === 'Spotify') note.replaceChildren('Resultados de ', element('img', { src: '/spotify-black.svg', alt: source, width: 77, height: 21 }));
@@ -74,16 +78,20 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
         open(true);
     };
 
-    const search = async () => {
+    // `deep`: entre los millones de canciones de MusicBrainz, que tarda unos segundos.
+    const search = async (deep = false) => {
+        if (deep) {
+            list.lastElementChild.textContent = note.textContent = 'Buscando en todo el catálogo…';
+        }
         request?.abort();
         request = new AbortController();
         const { signal } = request;
         try {
-            const response = await fetch(`${endpoint}?q=${encodeURIComponent(input.value.trim())}`, { signal, headers: { Accept: 'application/json' } });
+            const response = await fetch(`${endpoint}?q=${encodeURIComponent(input.value.trim())}${deep ? '&todo=1' : ''}`, { signal, headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error(String(response.status));
             const { songs: found } = await response.json();
             if (signal.aborted) return;
-            show(found, found.length ? `Resultados de ${source}` : 'No la encontramos. Puedes escribirla a mano.');
+            show(found, found.length ? `Resultados de ${source}` : 'No la encontramos. Puedes escribirla a mano.', !deep && source === 'MusicBrainz');
         } catch {
             if (!signal.aborted) show([], 'El buscador no responde. Puedes escribirla a mano.');
         }
@@ -92,14 +100,15 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
     input.addEventListener('input', () => {
         clearTimeout(timer);
         if (input.value.trim().length < 2) return close();
-        timer = setTimeout(search, WAIT);
+        timer = setTimeout(() => search(), WAIT);
     });
     input.addEventListener('keydown', (event) => {
         if (popup.hidden) return;
         const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-        if (step && songs.length) {
+        const total = list.children.length;
+        if (step && total) {
             event.preventDefault();
-            mark(active < 0 && step < 0 ? songs.length - 1 : (active + step + songs.length) % songs.length);
+            mark(active < 0 && step < 0 ? total - 1 : (active + step + total) % total);
         } else if (event.key === 'Enter' && active >= 0) {
             event.preventDefault();
             choose(active);

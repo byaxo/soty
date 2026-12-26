@@ -28,7 +28,7 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
-    // Se crean en https://developer.spotify.com/dashboard. Sin ellas, el buscador usa Deezer.
+    // Se crean en https://developer.spotify.com/dashboard. Sin ellas se usa el catálogo abierto.
     'spotify' => [
         'id' => env('SPOTIFY_CLIENT_ID'),
         'secret' => env('SPOTIFY_CLIENT_SECRET'),

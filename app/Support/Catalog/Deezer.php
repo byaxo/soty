@@ -16,7 +16,22 @@ class Deezer implements Source
         return 'Deezer';
     }
 
-    public function tracks(string $query): ?array
+    public function url(): string
+    {
+        return 'https://www.deezer.com';
+    }
+
+    public function isOpen(): bool
+    {
+        return false;
+    }
+
+    public function serves(string $host): bool
+    {
+        return $host === 'cdn-images.dzcdn.net';
+    }
+
+    public function tracks(string $query, bool $deep = false): ?array
     {
         return $this->get('search', ['q' => $query, 'limit' => 25]);
     }

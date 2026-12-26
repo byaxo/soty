@@ -18,9 +18,10 @@ class UserFactory extends Factory
     {
         return [
             'name' => fake()->firstName(),
-            'email' => fake()->unique()->safeEmail(),
+            'username' => fake()->unique()->regexify('[a-z]{6,12}'),
             'password' => static::$password ??= Hash::make('password'),
             'timezone' => 'Europe/Madrid',
+            'recovery_code' => null,
             'two_factor_secret' => null,
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,

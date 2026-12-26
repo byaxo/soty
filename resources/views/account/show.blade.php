@@ -1,6 +1,6 @@
 <x-layout title="Tu cuenta">
     <div class="sheet sheet--read">
-        <div class="page-head"><h1>Tu cuenta</h1><p>{{ $user->email }}</p></div>
+        <div class="page-head"><h1>Tu cuenta</h1><p>{{ $user->username }}</p></div>
         @if (session('status') === 'password-updated')<p class="page-head" role="status"><strong>Contraseña cambiada. Hemos cerrado tus otras sesiones.</strong></p>@endif
         <div class="sections">
             <section>
@@ -40,6 +40,13 @@
                     <x-field name="password_confirmation" label="Repite la contraseña nueva" type="password" bag="updatePassword" autocomplete="new-password" required />
                     <button class="button">Cambiar contraseña</button>
                 </form>
+            </section>
+            <section>
+                <h2>Código de recuperación</h2>
+                <div>
+                    <p>{{ $user->recovery_code ? 'Es la única forma de volver a entrar si olvidas la contraseña. Si lo has perdido, crea otro y el anterior dejará de servir.' : 'Aún no tienes. Créalo: es la única forma de volver a entrar si olvidas la contraseña.' }}</p>
+                    <a class="button button--quiet" href="{{ route('account.recovery') }}">Crear código nuevo</a>
+                </div>
             </section>
             <section>
                 <h2>Sesiones</h2>

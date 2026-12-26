@@ -22,7 +22,7 @@
             <h1>¿Cuál es tu canción del año?</h1>
             <p class="lead">Búscala y mira cómo queda tu historia de Instagram.</p>
             <div class="stage__form glass">
-                <div class="field"><label for="stage-title">Canción o artista</label><input class="input" id="stage-title" data-stage-title data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ app(App\Support\Catalog\Catalog::class)->name() }}" maxlength="120" autocomplete="off"></div>
+                <div class="field"><label for="stage-title">Canción o artista</label><input class="input" id="stage-title" data-stage-title data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ app(App\Support\Catalog\Catalog::class)->source()->name() }}" maxlength="120" autocomplete="off"></div>
                 <a class="button" href="{{ $create }}" data-stage-next>Crear mi top 5</a>
                 <p class="sr-only" aria-live="polite" data-stage-live></p>
             </div>
