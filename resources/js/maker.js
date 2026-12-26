@@ -2,11 +2,12 @@
 
 import { coverUrl, wirePhoto } from './cover.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
-import { paintStory, wireStoryActions } from './stories.js';
+import { clearEdits, wireStory } from './editor.js';
 import { sameSong, wireTiles } from './tiles.js';
 import { loadFonts } from './type.js';
 
 const SIZE = 5;
+const GUEST = 'sin-cuenta';
 
 export function wireMaker(root, { wall, paintCovers }) {
     const find = (name) => root.querySelector(`[data-${name}]`);
@@ -14,10 +15,9 @@ export function wireMaker(root, { wall, paintCovers }) {
     const undo = find('tray-undo');
     const [dedication, name, input] = ['dedication', 'name', 'tiles-input'].map(find);
     const period = JSON.parse(root.dataset.maker);
-    const stories = [...root.querySelectorAll('canvas[data-story]')].map((canvas) => ({ canvas, actions: wireStoryActions(canvas.closest('figure'), canvas) }));
+    const stories = [...root.querySelectorAll('canvas[data-story]')].map((canvas) => wireStory(canvas, GUEST));
     let draft = readDraft();
     let timer;
-    let painting = 0;
 
     /** La burbuja sobre la barra. Dura hasta el próximo cambio. */
     const remark = (message, undoable = false) => {
@@ -114,14 +114,9 @@ export function wireMaker(root, { wall, paintCovers }) {
     };
 
     const paint = async () => {
-        const run = ++painting;
         // Sin favorita marcada, la historia enseña la primera.
         const data = { ...draft, period, winner: draft.winner || 1 };
-        for (const { canvas, actions } of stories) {
-            await paintStory(canvas, data);
-            if (run !== painting) return;
-            actions.refresh(data);
-        }
+        for (const story of stories) await story.paint(data);
     };
 
     const update = (rebuild = true) => {
@@ -155,7 +150,7 @@ export function wireMaker(root, { wall, paintCovers }) {
         wall.set(songs, Math.max(0, draft.winner - 1));
         clearTimeout(timer);
         if (full) {
-            stories.forEach(({ actions }) => actions.pause());
+            stories.forEach((story) => story.pause());
             timer = setTimeout(paint, 350);
         }
     };
@@ -171,7 +166,12 @@ export function wireMaker(root, { wall, paintCovers }) {
 
     [[dedication, 'dedication'], [name, 'name']].forEach(([field, key]) => {
         field.value = draft[key];
-        field.addEventListener('input', () => { draft[key] = field.value.trim(); update(false); });
+        field.addEventListener('input', () => {
+            draft[key] = field.value.trim();
+            // Lo último que se escribe manda sobre lo cambiado en el editor.
+            stories.forEach((story) => story.forget(key));
+            update(false);
+        });
     });
     // Canción a medida: título, artista, versión y portada los pone la persona.
     const custom = find('byhand');
@@ -202,6 +202,8 @@ export function wireMaker(root, { wall, paintCovers }) {
     });
     find('reset').addEventListener('click', () => {
         clearDraft();
+        clearEdits(GUEST);
+        stories.forEach((story) => story.reset());
         draft = readDraft();
         dedication.value = name.value = '';
         update();

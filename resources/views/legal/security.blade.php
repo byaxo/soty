@@ -39,6 +39,7 @@
             <p>Las reseñas y las dedicatorias se cifran con AES-256 antes de guardarse. Los títulos, los artistas, tu usuario y tu nombre se guardan sin ese cifrado adicional, porque la web los necesita para funcionar.</p>
             <p>Si pones tú la portada de una canción, la foto se recorta en tu navegador y pierde ahí los datos ocultos, como el lugar donde se hizo. Con cuenta se guarda cifrada y solo la ves tú. Sin cuenta no sale de tu dispositivo.</p>
             <p>Tus rankings solo se ven con tu cuenta. Las historias se dibujan en tu navegador: la imagen no pasa por nuestro servidor y solo se comparte si tú lo haces. Con «Subir a story», pasa a Instagram dentro de tu propio móvil.</p>
+            <p>Lo que cambias con «Personalizar» se guarda solo en tu navegador y no toca tu top 5. La foto que pongas de fondo no sale de tu dispositivo y se olvida al cerrar la página.</p>
 
             <h2>Cuando buscas una canción</h2>
             @if ($source->isOpen())

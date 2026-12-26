@@ -4,7 +4,7 @@
 <x-layout title="Panel" :songs="$top?->songs" :index="($top?->winner_position ?? 1) - 1">
     <div class="sheet">
         <div class="page-head">
-            <h1>Tus rankings</h1>
+            <h1>Los tops de {{ auth()->user()->name }}</h1>
             <p>Hoy es {{ $now->translatedFormat('l, j \d\e F') }}.</p>
         </div>
         <div class="board">
@@ -52,16 +52,33 @@
         @if ($archive->isNotEmpty())
             <section class="past">
                 <h2>Anteriores</h2>
-                <ul class="archive">
-                    @foreach ($archive as $key => $ranking)
-                        <li>
-                            <strong>{{ Str::ucfirst($ranking->period()->label()) }}</strong>
-                            <a href="{{ $ranking->isComplete() ? route('rankings.stories', $key) : route('rankings.edit', $key) }}">{{ $ranking->isComplete() ? 'Ver historias' : 'Ver ranking' }}<span class="sr-only"> de {{ $ranking->period()->label() }}</span></a>
-                            <div class="covers" data-covers>@foreach ($ranking->songs as $song)<x-cover :song="$song" />@endforeach</div>
-                            <x-credit :songs="$ranking->songs" />
-                        </li>
-                    @endforeach
-                </ul>
+                <p>Todo lo que has ido guardando, año a año.</p>
+                @foreach ($archive as $year => $rankings)
+                    <h3 id="de-{{ $year }}">{{ $year }}</h3>
+                    <ul class="archive" aria-labelledby="de-{{ $year }}">
+                        @foreach ($rankings as $ranking)
+                            @php $period = $ranking->period(); @endphp
+                            <li>
+                                <strong>{{ $period->isMonthly() ? Str::ucfirst($period->monthName()) : 'Todo el año' }}</strong>
+                                <p>
+                                    @if ($ranking->winner())
+                                        Ganó <b>{{ $ranking->winner()->title }}</b>, de {{ $ranking->winner()->artist }}.
+                                    @elseif ($ranking->isComplete())
+                                        Sin {{ $period->winnerName() }}.
+                                    @else
+                                        {{ $ranking->songs->count() }} de 5 canciones.
+                                    @endif
+                                </p>
+                                <div class="archive__links">
+                                    <a href="{{ route('rankings.edit', $period->key()) }}">{{ $period->isOpen($now) ? 'Editar top 5' : 'Ver top 5' }}<span class="sr-only"> de {{ $period->label() }}</span></a>
+                                    @if ($ranking->isComplete())<a href="{{ route('rankings.stories', $period->key()) }}">Ver historias<span class="sr-only"> de {{ $period->label() }}</span></a>@endif
+                                </div>
+                                <div class="covers" data-covers>@foreach ($ranking->songs as $song)<x-cover :song="$song" />@endforeach</div>
+                                <x-credit :songs="$ranking->songs" />
+                            </li>
+                        @endforeach
+                    </ul>
+                @endforeach
             </section>
         @endif
     </div>

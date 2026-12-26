@@ -45,6 +45,7 @@
         <a href="{{ route('app') }}"><x-icon name="phone" />soty en el móvil</a>
         <a href="{{ route('security') }}"><x-icon name="shield" />Seguridad</a>
         <a href="{{ route('terms') }}"><x-icon name="page" />Términos y condiciones</a>
+        <a href="https://github.com/byaxo/soty" target="_blank" rel="noopener noreferrer"><x-icon name="code" />Código en GitHub<span class="sr-only"> (se abre en otra pestaña)</span></a>
         @auth
             <form method="post" action="{{ route('logout') }}">
                 @csrf

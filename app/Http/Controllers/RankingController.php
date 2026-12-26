@@ -25,7 +25,10 @@ class RankingController extends Controller
         return view('panel.index', [
             'now' => $now,
             'current' => array_map(fn (Period $period) => [$period, $rankings->get($period->key())], $current),
-            'archive' => $rankings->except(array_map(fn (Period $period) => $period->key(), $current)),
+            // Por años, del más reciente al más antiguo. En cada uno, primero el del año y luego sus meses.
+            'archive' => $rankings->except(array_map(fn (Period $period) => $period->key(), $current))
+                ->sortBy(fn (Ranking $ranking) => $ranking->period()->isMonthly())
+                ->groupBy('year')->sortKeysDesc(),
         ]);
     }
 

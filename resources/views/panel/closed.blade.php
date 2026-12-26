@@ -20,6 +20,9 @@
                 @endforeach
             </ol>
             <x-credit :songs="$ranking->songs" />
+            @if ($ranking->winner())
+                <p class="verdict">Tu {{ $period->winnerName() }} fue <strong>{{ $ranking->winner()->title }}</strong>, de {{ $ranking->winner()->artist }}.@if ($ranking->dedication) «{{ $ranking->dedication }}»@endif</p>
+            @endif
         @endif
         <p class="actions">
             @if ($ranking?->isComplete())<a class="button" href="{{ route('rankings.stories', $period->key()) }}">Ver historias</a>@endif

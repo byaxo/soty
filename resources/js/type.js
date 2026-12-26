@@ -7,7 +7,7 @@ import latin from '@fontsource-variable/anybody/files/anybody-latin-standard-nor
 import latinExt from '@fontsource-variable/anybody/files/anybody-latin-ext-standard-normal.woff2?url';
 
 // Todos los tonos dan al menos 4,5:1 con blanco: encima siempre va texto blanco.
-const PALETTES = [
+export const PALETTES = [
     ['#2400a9', '#6a0a8c', '#d3182a'], // noche
     ['#003f5c', '#00695a', '#4a7a00'], // selva
     ['#6b0f2e', '#c2330a', '#a85a00'], // brasa
@@ -56,7 +56,7 @@ function hash(text) {
     return (h ^ (h >>> 15)) >>> 0;
 }
 
-const keyOf = (song) => `${song.title}|${song.artist}`.toLowerCase().trim();
+export const keyOf = (song) => `${song.title}|${song.artist}`.toLowerCase().trim();
 
 /** Reparte colores sin repetir dentro de un mismo grupo y sin depender del orden. */
 export function assignStyles(songs) {
@@ -112,6 +112,24 @@ const segmenter = new Intl.Segmenter('es', { granularity: 'grapheme' });
 const SEPARABLE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{N}\p{P}\p{S}\p{M}\s]+$/u;
 const unitsOf = (line) => (SEPARABLE.test(line) ? [...segmenter.segment(line)].map((s) => s.segment) : [line]);
 
+/** Las letras que se pueden alargar una a una, sin los espacios. Las escrituras ligadas no se pueden separar. */
+export const lettersOf = (text) => (SEPARABLE.test(text) ? unitsOf(text).filter((unit) => unit.trim()) : []);
+
+// Lo que puede medir cada letra cuando se elige a mano, como en el logo: normal, ancha, muy ancha y estrecha.
+// `wave` es su sitio en la onda de un bloque que llena su espacio; `step` y `scale`, su tamaño en una línea suelta.
+export const WIDTHS = [
+    { name: 'normal', wave: -0.5, step: 80, scale: 1 },
+    { name: 'ancha', wave: 1.1, step: 150, scale: 1 },
+    { name: 'muy ancha', wave: 1.4, step: 150, scale: 1.75 },
+    { name: 'estrecha', wave: -1.4, step: 50, scale: 0.9 },
+];
+
+/** Reparte los anchos elegidos («0210») entre las letras. Los espacios no cuentan. */
+const widthsFor = (widths) => {
+    let next = 0;
+    return (unit) => (unit.trim() ? WIDTHS[widths[next++]] ?? WIDTHS[0] : WIDTHS[0]);
+};
+
 const naturalWidth = (line) => unitsOf(line).reduce((sum, unit) => sum + glyph(unit, 100).width, 0);
 
 /** Parte las palabras en `count` líneas lo más parejas posible. */
@@ -166,20 +184,24 @@ const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 /**
  * Llena el rectángulo con el texto. `swing` es cuánto varían las letras entre sí
- * y `shift` desplaza la onda: moverlos en el tiempo es la animación.
+ * y `shift` desplaza la onda: moverlos en el tiempo es la animación. Con `widths`, la anchura
+ * de cada letra es la que ha elegido la persona.
  */
-export function fillBlock(ctx, title, { x, y, w, h, ink, phase = 0, pitch = 0.9, swing = 38, shift = 0, upper = true }) {
+export function fillBlock(ctx, title, { x, y, w, h, ink, phase = 0, pitch = 0.9, swing = 38, shift = 0, upper = true, widths }) {
     const text = upper ? title.toLocaleUpperCase('es') : title;
     if (!text.trim() || w <= 0 || h <= 0) return;
     const { lines, total } = compose(text, w, h);
     const gap = Math.min(h * 0.035, 22);
     const room = h - gap * (lines.length - 1);
     let index = 0;
+    const chosen = widths && widthsFor(widths);
 
     const rows = lines.map((line) => {
         let height = (line.ideal / total) * room;
-        const wave = line.units.map(() => Math.sin(index++ * pitch + phase + shift));
-        const widthAt = (base) => line.units.reduce((sum, unit, i) => sum + advance(unit, base + swing * wave[i]), 0);
+        const picked = chosen && line.units.map(chosen);
+        const wave = picked ? picked.map((width) => width.wave) : line.units.map(() => Math.sin(index++ * pitch + phase + shift));
+        const scale = (i) => picked?.[i].scale ?? 1;
+        const widthAt = (base) => line.units.reduce((sum, unit, i) => sum + advance(unit, base + swing * wave[i]) * scale(i), 0);
 
         // Anchura de letra que llena la línea; lo que falte lo pone un estirado final.
         const target = (w * (line.up + line.down)) / height;
@@ -197,7 +219,7 @@ export function fillBlock(ctx, title, { x, y, w, h, ink, phase = 0, pitch = 0.9,
             sy = sx / 0.38;
             height = sy * (line.up + line.down);
         }
-        return { ...line, wave, base: low, sx, sy, height };
+        return { ...line, wave, scale, base: low, sx, sy, height };
     });
 
     let top = y + (room - rows.reduce((sum, row) => sum + row.height, 0)) / 2;
@@ -210,7 +232,7 @@ export function fillBlock(ctx, title, { x, y, w, h, ink, phase = 0, pitch = 0.9,
         row.units.forEach((unit, i) => {
             const width = row.base + swing * row.wave[i];
             const step = nearest(width);
-            const wanted = advance(unit, width);
+            const wanted = advance(unit, width) * row.scale(i);
             ctx.save();
             ctx.translate(cursor, top + row.up * row.sy);
             ctx.scale((row.sx * wanted) / glyph(unit, step).width || 0, row.sy);
@@ -271,6 +293,55 @@ export function bodyBlock(ctx, text, x, y, { maxWidth, maxHeight, max, min, weig
         lines.forEach((line, i) => ctx.fillText(line, x, y + size * (0.82 + i * leading)));
         return lines.length * size * leading;
     }
+}
+
+/**
+ * Texto con las letras del logo y el ancho que ha elegido la persona para cada una. Encoge hasta caber en
+ * `maxHeight`; con `baseline`, va en una sola línea apoyada ahí. Devuelve la altura usada.
+ */
+export function wideBlock(ctx, text, widths, x, y, { maxWidth, maxHeight = Infinity, max, min, leading = 1.08, align = 'left', baseline }) {
+    const pick = widthsFor(widths);
+    const words = text.trim().split(/\s+/).map((word) => {
+        const units = unitsOf(word).map((unit) => ({ unit, ...pick(unit) }));
+        return { units, width: units.reduce((sum, { unit, step, scale }) => sum + glyph(unit, step).width * scale, 0) / EM };
+    });
+    const space = SPACE.width / EM;
+    let size = max + 2;
+    let lines;
+    do {
+        size -= 2;
+        lines = [{ words: [], width: 0 }];
+        for (const word of words) {
+            const line = lines.at(-1);
+            const width = line.width + (line.words.length ? space : 0) + word.width;
+            if (baseline === undefined && line.words.length && width * size > maxWidth) lines.push({ words: [word], width: word.width });
+            else Object.assign(line, { words: [...line.words, word], width });
+        }
+    } while (size > min && (lines.length * size * leading > maxHeight || lines.some((line) => line.width * size > maxWidth)));
+
+    ctx.save();
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    lines.forEach((line, i) => {
+        // Lo que no cabe ni al tamaño mínimo se estrecha.
+        const squeeze = Math.min(1, maxWidth / (line.width * size));
+        const width = line.width * size * squeeze;
+        let cursor = x - (align === 'center' ? width / 2 : align === 'right' ? width : 0);
+        for (const word of line.words) {
+            for (const { unit, step, scale } of word.units) {
+                ctx.save();
+                ctx.translate(cursor, baseline ?? y + size * (0.82 + i * leading));
+                ctx.scale((size / EM) * scale * squeeze, size / EM);
+                ctx.font = fontAt(step);
+                ctx.fillText(unit, 0, 0);
+                ctx.restore();
+                cursor += (glyph(unit, step).width / EM) * scale * size * squeeze;
+            }
+            cursor += space * size * squeeze;
+        }
+    });
+    ctx.restore();
+    return lines.length * size * leading;
 }
 
 // --- Piezas -----------------------------------------------------------------

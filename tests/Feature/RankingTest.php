@@ -120,6 +120,27 @@ class RankingTest extends TestCase
         $this->get('/panel')->assertSee('Anteriores');
     }
 
+    public function test_every_top_stays_in_the_panel_of_its_owner(): void
+    {
+        $this->user->update(['name' => 'Marta']);
+        foreach (['2025-11-30' => '2025-11', '2025-12-15' => '2025', '2026-10-31' => '2026-10', '2026-11-30' => '2026-11'] as $day => $period) {
+            $this->at("$day 12:00");
+            $this->put("/panel/$period", ['songs' => array_map(fn ($song) => [...$song, 'title' => "{$song['title']} de $period"], $this->fiveSongs())])->assertRedirect("/panel/$period/favorita");
+            $this->put("/panel/$period/favorita", ['winner_position' => 2, 'dedication' => "Lo de $period"]);
+        }
+
+        $this->at('2027-02-10 12:00');
+        $this->get('/panel')->assertOk()->assertSee('Los tops de Marta')->assertSeeInOrder([
+            'Anteriores', '2026', 'Noviembre', 'Canción 2 de 2026-11', 'Octubre', 'Canción 2 de 2026-10',
+            'Todo el año', 'Canción 2 de 2025', 'Noviembre', 'Canción 2 de 2025-11',
+        ]);
+        $this->get('/panel/2026-10')->assertOk()->assertSee('Canción 5 de 2026-10')->assertSee('Lo de 2026-10');
+        $this->get('/panel/2026-10/historias')->assertOk();
+
+        $this->actingAs(User::factory()->create());
+        $this->get('/panel')->assertDontSee('Anteriores')->assertDontSee('Canción 2');
+    }
+
     public function test_nobody_can_see_or_change_the_ranking_of_someone_else(): void
     {
         $ranking = $this->ranking($this->user, 2025);
