@@ -1,6 +1,6 @@
 <div align="center">
 
-# soty
+# SOTY (Song Of The Year)
 
 **Tu canción del año, lista para tus historias**
 
