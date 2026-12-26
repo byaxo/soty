@@ -1,0 +1,48 @@
+{
+	admin off
+	http_port 8080
+	https_port 8443
+	servers {
+		protocols h1 h2
+		timeouts {
+			read_body 10s
+			read_header 5s
+			write 30s
+			idle 2m
+		}
+		max_header_size 16KB
+	}
+}
+
+{$SITE_ADDRESS:localhost} {
+	root * /srv/soty/public
+	encode zstd gzip
+
+	request_body {
+		max_size 256KB
+	}
+
+	header {
+		?X-Content-Type-Options nosniff
+		-Server
+		-X-Powered-By
+	}
+
+	@assets path /build/assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	# Nada que empiece por punto, y ningún otro .php que no sea el de entrada.
+	@hidden path */.*
+	respond @hidden 404
+
+	php_fastcgi app:9000 {
+		root /srv/soty/public
+		header_down -X-Powered-By
+	}
+	file_server
+}
+
+# Solo para la comprobación de salud, dentro del contenedor.
+http://127.0.0.1:2020 {
+	respond 200
+}

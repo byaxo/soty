@@ -1,1 +1,69 @@
 # soty
+
+*Song of the year.* Haz el top 5 de tus canciones del año, escribe una reseña de cada una, elige la favorita, dedícale una frase y crea dos historias de Instagram. Los dos últimos días de cada mes se abre además un top 5 mensual: la *sotm*.
+
+Laravel 13, Blade y JavaScript sin framework. PostgreSQL, PHP-FPM y Caddy en Docker.
+
+## Arrancar con Docker
+
+```sh
+./docker/setup.sh              # genera las claves y un .env (solo la primera vez)
+docker compose up -d --build
+```
+
+Abre <https://localhost>. El certificado local es autofirmado, así que el navegador avisará la primera vez.
+
+Para probar el ranking mensual cualquier día, pon `SOTY_MONTHLY_ALWAYS_OPEN=true` en `.env` y repite `docker compose up -d`.
+
+### Publicarlo en un servidor
+
+1. Apunta el dominio al servidor y abre los puertos 80 y 443.
+2. En `.env`: `DOMAIN=tudominio.com` y `BIND=0.0.0.0`. Caddy obtiene y renueva el certificado solo.
+3. Configura el correo (`MAIL_*` en `.env` y la contraseña en `docker/secrets/mail_password`). Sin él, nadie puede recuperar su contraseña.
+4. Rellena `SOTY_LEGAL_OWNER` y `SOTY_LEGAL_CONTACT`, y pide a un profesional que revise los términos. El texto incluido es un punto de partida.
+5. Guarda copia de `docker/secrets/app_key` **fuera del servidor**. Sin esa clave no se pueden leer las reseñas, las dedicatorias ni los segundos pasos.
+
+Copia de seguridad de la base de datos:
+
+```sh
+docker compose exec -T db sh -c 'PGPASSWORD=$(cat /run/secrets/db_password) pg_dump -U soty soty' > copia.sql
+```
+
+Si pones un proxy o una CDN delante, configura `trusted_proxies` en Caddy: si no, todas las visitas compartirán IP y también los límites de intentos.
+
+## Desarrollo sin Docker
+
+Hace falta PHP 8.3 o superior, Composer y Node 22.
+
+```sh
+cp .env.example .env
+composer install && npm install
+php artisan key:generate
+php artisan migrate
+npm run build                  # o "npm run dev" en otra terminal
+php artisan serve
+```
+
+Pruebas: `php artisan test`. Estilo: `vendor/bin/pint`.
+
+## Seguridad
+
+La explicación para el público está en `/seguridad`. El resumen técnico:
+
+| Capa | Qué hay |
+| --- | --- |
+| Contraseñas | Argon2id (64 MiB, 4 pasadas), 12 caracteres como mínimo y comprobación contra filtraciones con k-anonimato |
+| Acceso | Laravel Fortify, segundo paso TOTP opcional, 5 intentos por minuto por correo e IP y 20 por IP |
+| Sesiones | En base de datos y cifradas; cookie `__Host-` con `Secure`, `HttpOnly` y `SameSite=Lax`; cambiar la contraseña cierra las demás |
+| Datos | Reseñas y dedicatorias cifradas con AES-256; cada consulta parte de la persona autenticada |
+| Navegador | CSP sin `unsafe-inline` ni terceros, `frame-ancestors 'none'`, HSTS, `nosniff` |
+| Contenedores | Sin root, sistema de ficheros de solo lectura, sin *capabilities*, `no-new-privileges`, límites de memoria y procesos |
+| Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
+| Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
+
+## Dónde está cada cosa
+
+- `app/Support/Period.php`: cuándo se puede editar cada ranking.
+- `app/Http/Controllers/RankingController.php`: top 5, favorita e historias.
+- `resources/js/label.js`: la «galleta» del disco que genera cada canción.
+- `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).

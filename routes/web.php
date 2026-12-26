@@ -1,0 +1,30 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\RankingController;
+use Illuminate\Support\Facades\Route;
+
+Route::view('/', 'home')->name('home');
+Route::view('/terminos', 'legal.terms')->name('terms');
+Route::view('/seguridad', 'legal.security')->name('security');
+
+Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::class)->group(function () {
+    Route::get('/panel', 'index')->name('panel');
+    Route::get('/panel/{period}', 'edit')->name('rankings.edit');
+    Route::put('/panel/{period}', 'update')->name('rankings.update');
+    Route::get('/panel/{period}/favorita', 'winner')->name('rankings.winner');
+    Route::put('/panel/{period}/favorita', 'updateWinner')->name('rankings.winner.update');
+    Route::get('/panel/{period}/historias', 'stories')->name('rankings.stories');
+});
+
+Route::middleware(['auth', 'throttle:account'])->controller(AccountController::class)->group(function () {
+    Route::get('/cuenta', 'show')->name('account');
+    Route::put('/cuenta', 'update')->name('account.update');
+    Route::delete('/cuenta', 'destroy')->name('account.destroy');
+    Route::delete('/cuenta/sesiones', 'logoutOthers')->name('account.sessions.destroy');
+
+    Route::middleware('password.confirm')->group(function () {
+        Route::get('/cuenta/segundo-paso', 'twoFactor')->name('account.two-factor');
+        Route::get('/cuenta/mis-datos', 'export')->name('account.export');
+    });
+});

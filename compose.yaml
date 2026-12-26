@@ -1,0 +1,114 @@
+name: soty
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  web:
+    <<: *hardening
+    build: { context: ., target: web }
+    image: soty-web
+    depends_on:
+      app: { condition: service_healthy }
+    environment:
+      SITE_ADDRESS: ${DOMAIN:-localhost}
+    ports:
+      - "${BIND:-127.0.0.1}:80:8080"
+      - "${BIND:-127.0.0.1}:443:8443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    tmpfs: [/tmp]
+    networks: [front]
+    mem_limit: 256m
+    pids_limit: 100
+
+  app:
+    <<: *hardening
+    build: { context: ., target: app }
+    image: soty-app
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      APP_NAME: soty
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_URL: https://${DOMAIN:-localhost}
+      APP_LOCALE: es
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${LOG_LEVEL:-warning}
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_DATABASE: soty
+      DB_USERNAME: soty
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: database
+      SESSION_ENCRYPT: "true"
+      SESSION_SECURE_COOKIE: "true"
+      SESSION_COOKIE: __Host-soty
+      MAIL_MAILER: ${MAIL_MAILER:-log}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hola@example.com}
+      MAIL_FROM_NAME: soty
+      SOTY_LEGAL_OWNER: ${SOTY_LEGAL_OWNER:-}
+      SOTY_LEGAL_CONTACT: ${SOTY_LEGAL_CONTACT:-}
+      SOTY_MONTHLY_ALWAYS_OPEN: ${SOTY_MONTHLY_ALWAYS_OPEN:-false}
+    secrets: [app_key, db_password, mail_password]
+    tmpfs:
+      - /tmp
+      - /srv/soty/storage:uid=82,gid=82,mode=0700
+      - /srv/soty/bootstrap/cache:uid=82,gid=82,mode=0700
+    networks: [front, back]
+    mem_limit: 1536m
+    pids_limit: 100
+
+  db:
+    <<: *hardening
+    image: postgres:17-alpine
+    user: postgres
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=scram-sha-256
+    secrets: [db_admin_password, db_password]
+    volumes:
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - db_data:/var/lib/postgresql/data
+    tmpfs: [/tmp, "/var/run/postgresql:uid=70,gid=70,mode=0775"]
+    # Red interna: sin puertos publicados y sin salida a internet.
+    networks: [back]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U soty -d soty"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 512m
+    pids_limit: 100
+
+networks:
+  front:
+  back:
+    internal: true
+
+volumes:
+  db_data:
+  caddy_data:
+  caddy_config:
+
+secrets:
+  app_key:
+    file: ./docker/secrets/app_key
+  db_admin_password:
+    file: ./docker/secrets/db_admin_password
+  db_password:
+    file: ./docker/secrets/db_password
+  mail_password:
+    file: ./docker/secrets/mail_password

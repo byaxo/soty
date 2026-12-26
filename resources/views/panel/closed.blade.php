@@ -1,0 +1,28 @@
+<x-layout :title="'Top 5 de '.$period->label()">
+    <div class="narrow page">
+        <div class="page-head">
+            <h1>Top 5 de {{ $period->label() }}</h1>
+            @if ($period->isCurrent(auth()->user()->localNow()))
+                <p class="lead">Se abre el {{ $period->opensOn()->translatedFormat('j \d\e F') }}. Tendrás hasta que acabe el {{ $period->lastDay()->day }} para elegir tus cinco canciones del mes.</p>
+            @else
+                <p class="lead">Este mes ya está cerrado. Así se quedó.</p>
+            @endif
+        </div>
+        @if ($ranking?->songs->isNotEmpty())
+            <ol class="tracklist" data-disc-group>
+                @foreach ($ranking->songs as $song)
+                    <li>
+                        <strong>{{ $song->position }}</strong>
+                        <x-disc :song="$song" />
+                        <div><strong>{{ $song->title }}</strong>{{ $song->artist }}</div>
+                        @if ($song->review)<p class="review">{{ $song->review }}</p>@endif
+                    </li>
+                @endforeach
+            </ol>
+        @endif
+        <p class="page actions">
+            @if ($ranking?->isComplete())<a class="button" href="{{ route('rankings.stories', $period->key()) }}">Ver historias</a>@endif
+            <a href="{{ route('panel') }}">Volver al panel</a>
+        </p>
+    </div>
+</x-layout>
