@@ -203,9 +203,39 @@ class OpenCatalogTest extends TestCase
         $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
         Http::assertSentCount(1);
 
-        $this->travel(2)->months();
+        $this->travel(2)->hours();
         $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
         Http::assertSentCount(2);
+    }
+
+    public function test_made_up_covers_leave_nothing_on_the_disk(): void
+    {
+        Http::fake(['coverartarchive.org/*' => Http::response('', 404)]);
+
+        for ($i = 0; $i < 50; $i++) {
+            $this->get(sprintf('/portadas/%08x-0000-4000-8000-000000000000/250', $i))->assertNotFound();
+        }
+
+        $this->assertDirectoryDoesNotExist("$this->folder/covers");
+    }
+
+    public function test_the_empty_files_of_older_versions_are_cleared(): void
+    {
+        $file = fn (string $cover) => "$this->folder/covers/".substr($cover, 0, 2)."/$cover-250.jpg";
+        foreach ([self::COVER, self::OTHER] as $cover) {
+            File::ensureDirectoryExists(dirname($file($cover)));
+            File::put($file($cover), '');
+        }
+        Http::fake([
+            'coverartarchive.org/release/'.self::COVER.'/*' => Http::response('', 404),
+            'coverartarchive.org/*' => Http::response(self::JPEG),
+        ]);
+
+        $this->get('/portadas/'.self::COVER.'/250')->assertNotFound();
+        $this->assertFileDoesNotExist($file(self::COVER));
+
+        $this->get('/portadas/'.self::OTHER.'/250')->assertOk();
+        $this->assertStringEqualsFile($file(self::OTHER), self::JPEG);
     }
 
     public function test_what_is_typed_is_never_read_as_a_search_operator(): void
