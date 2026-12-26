@@ -45,7 +45,8 @@ class FullIndex
         $statement = $this->db->prepare('SELECT s.id, s.title, a.name AS artist, r.name AS album, hex(r.cover) AS cover
             FROM (SELECT rowid AS id FROM words WHERE words MATCH ? ORDER BY rowid LIMIT ? OFFSET ?) w
             CROSS JOIN songs s ON s.id = w.id JOIN artists a ON a.id = s.artist JOIN releases r ON r.id = s.release ORDER BY s.id');
-        $statement->bindValue(1, '"'.implode('" "', $words).'"*');
+        // La última puede estar a medias, pero todo lo que empieza por una sola letra es demasiado.
+        $statement->bindValue(1, '"'.implode('" "', $words).'"'.(mb_strlen(end($words)) > 1 ? '*' : ''));
         $statement->bindValue(2, $limit, PDO::PARAM_INT);
         $statement->bindValue(3, $from, PDO::PARAM_INT);
         $statement->execute();

@@ -63,7 +63,18 @@ Todo sale de proyectos abiertos, sin claves, sin cuentas y sin tope de usuarios:
 - **Portadas**: del [Cover Art Archive](https://coverartarchive.org). Se descargan la primera vez que alguien las ve y se guardan, hasta 1 GB.
 - **Lo que falte**: cada persona puede crear una canción con su título, su versión y su portada, y poner o cambiar la portada de cualquier otra. La foto se recorta a 800 px en el navegador, que le quita los datos ocultos. Sin cuenta no sale del dispositivo; con cuenta se guarda cifrada en la base de datos y solo la ve su dueño.
 
-Tener los 32 millones en tu servidor ocuparía unos 5 GB, sin las portadas. No hace falta: se consultan gratis.
+### Tener los 32 millones en tu servidor
+
+Es opcional, y gratis. Con la web en marcha:
+
+```sh
+docker compose exec -d app soty-canciones               # en segundo plano
+docker compose exec app cat /srv/songs/progreso.txt     # cómo va
+```
+
+Descarga el volcado público de MusicBrainz (2,4 GB), comprueba que ha llegado entero y crea un segundo buscador que va detrás del de las más escuchadas. Ocupa 2,6 GB al terminar y pide 9 GB libres mientras trabaja. En una Raspberry puede tardar un par de horas, casi todo por la tarjeta. La web sigue funcionando, y si se corta basta con repetir la orden: la descarga sigue por donde iba. Para ponerlo al día, repítela cuando quieras.
+
+De estas canciones no se sabe de antemano si el disco tiene portada. Si no la tiene, se puede poner una.
 
 Para poner el catálogo al día, por ejemplo una vez al año: `python3 tools/catalog.py CARPETA` (ver las instrucciones dentro), `php artisan catalog:build` y reconstruir la imagen.
 

@@ -28,6 +28,7 @@ RUN apk add --no-cache --virtual .build postgresql-dev \
 COPY docker/php.ini /usr/local/etc/php/conf.d/zz-soty.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/soty.conf
 COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/soty-entrypoint
+COPY --chmod=755 docker/canciones.sh /usr/local/bin/soty-canciones
 WORKDIR /srv/soty
 # El código es de root: el proceso de PHP puede leerlo, pero no cambiarlo.
 COPY --from=vendor /app ./
