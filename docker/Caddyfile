@@ -4,7 +4,7 @@
 	https_port 8443
 	servers {
 		protocols h1 h2
-		# Solo cuentan si hay un proxy o un túnel delante (ver README).
+		# Solo cuentan si hay un proxy o un túnel delante.
 		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 		trusted_proxies_strict
 		timeouts {
