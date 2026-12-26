@@ -84,4 +84,5 @@
             <a class="button button--small" href="#ordena" data-tray-next>Ordenar</a>
         </div>
     </div>
+    <x-story-editor />
 </x-layout>

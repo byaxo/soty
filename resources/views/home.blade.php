@@ -48,11 +48,11 @@
                 <p>Cuando lo tengas, escoge una sola: esa es tu soty, <span lang="en">song of the year</span>. Dedícale una frase.</p>
             </div>
             <div>
-                <h2>Y otro que solo abre dos días al mes</h2>
-                <p>La sotm, <span lang="en">song of the month</span>, se elige los dos últimos días de cada mes. En {{ $period->monthName() }}, el {{ $period->opensOn()->day }} y el {{ $period->lastDay()->day }}.</p>
+                <h2>Y otro para cada mes</h2>
+                <p>La sotm, <span lang="en">song of the month</span>, se abre el día 1. Con cuenta tienes un calendario con todos tus meses y puedes completar los de atrás, desde 2023.</p>
                 <ol class="days" aria-hidden="true">
-                    @foreach (range(1, $period->lastDay()->day) as $day)
-                        <li @class(['open' => $day >= $period->opensOn()->day])>{{ $day }}</li>
+                    @foreach (range(1, 12) as $month)
+                        <li @class(['open' => $month === $period->month])>{{ (new App\Support\Period($period->year, $month))->monthName() }}</li>
                     @endforeach
                 </ol>
             </div>

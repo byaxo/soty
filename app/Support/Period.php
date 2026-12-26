@@ -9,6 +9,9 @@ use Carbon\CarbonImmutable;
  */
 final readonly class Period
 {
+    /** El primer año del calendario. */
+    public const int FIRST_YEAR = 2023;
+
     public function __construct(public int $year, public int $month = 0) {}
 
     public static function parse(string $key): ?self
@@ -40,38 +43,36 @@ final readonly class Period
         return $this->isMonthly() ? sprintf('%d-%02d', $this->year, $this->month) : (string) $this->year;
     }
 
-    public function isCurrent(CarbonImmutable $now): bool
+    /**
+     * Los años del calendario. El siguiente asoma el 31 de diciembre.
+     *
+     * @return list<int>
+     */
+    public static function years(CarbonImmutable $now): array
     {
-        return $this->year === $now->year && (! $this->isMonthly() || $this->month === $now->month);
+        return range(self::FIRST_YEAR, $now->addDay()->year);
     }
 
-    /**
-     * El año se puede editar siempre; el mes, solo durante sus últimos días.
-     */
+    /** Si está en el calendario, aunque todavía no se pueda hacer. */
+    public function isListed(CarbonImmutable $now): bool
+    {
+        return in_array($this->year, self::years($now), true);
+    }
+
+    /** Se puede hacer desde que empieza, y ya no se cierra: así se completan los años anteriores. */
     public function isOpen(CarbonImmutable $now): bool
     {
-        if (! $this->isMonthly()) {
-            return $now->year >= $this->year;
-        }
-
-        if (! $this->isCurrent($now)) {
-            return false;
-        }
-
-        return config('soty.monthly_always_open') || $now->day >= $this->opensOn()->day;
+        return [$now->year, $now->month] >= [$this->year, $this->month];
     }
 
-    /**
-     * Primer día en que se puede editar un ranking mensual.
-     */
+    public function isMonthOf(CarbonImmutable $now): bool
+    {
+        return $this->year === $now->year && $this->month === $now->month;
+    }
+
     public function opensOn(): CarbonImmutable
     {
-        return $this->lastDay()->subDays(config('soty.monthly_open_days') - 1);
-    }
-
-    public function lastDay(): CarbonImmutable
-    {
-        return CarbonImmutable::create($this->year, $this->month ?: 12, 1)->endOfMonth()->startOfDay();
+        return CarbonImmutable::create($this->year, $this->month ?: 1, 1);
     }
 
     /** "2026" o "diciembre de 2026". */
@@ -82,7 +83,7 @@ final readonly class Period
 
     public function monthName(): string
     {
-        return $this->lastDay()->translatedFormat('F');
+        return $this->opensOn()->translatedFormat('F');
     }
 
     /** "canción del año" o "canción del mes". */

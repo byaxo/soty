@@ -64,7 +64,6 @@ services:
       SPOTIFY_MARKET: ${SPOTIFY_MARKET:-ES}
       SOTY_LEGAL_OWNER: ${SOTY_LEGAL_OWNER:-}
       SOTY_LEGAL_CONTACT: ${SOTY_LEGAL_CONTACT:-}
-      SOTY_MONTHLY_ALWAYS_OPEN: ${SOTY_MONTHLY_ALWAYS_OPEN:-false}
     secrets: [app_key, db_password, spotify_client_secret]
     volumes:
       - covers:/srv/covers

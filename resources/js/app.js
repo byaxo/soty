@@ -1,11 +1,12 @@
 import { loadArt, spotifyUrl } from './art.js';
 import { isOwn, uploadCover, wirePhoto } from './cover.js';
 import { wireLenses } from './lens.js';
-import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
+import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintPoster } from './type.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
 import { wireMaker } from './maker.js';
 import { saveFile } from './phone.js';
-import { paintStory, wireStoryActions } from './stories.js';
+import { wireStory } from './editor.js';
+import { paintStory } from './stories.js';
 import { wireSearch } from './search.js';
 import { sameSong, wireTiles } from './tiles.js';
 import { createWall } from './wall.js';
@@ -49,16 +50,15 @@ function paintAll() {
             paintPoster(ctx, w, h, songs);
         });
     });
-    document.querySelectorAll('canvas[data-block]').forEach((canvas) => {
+    document.querySelectorAll('canvas[data-letters]').forEach((canvas) => {
         const { ctx, w, h } = fit(canvas);
-        const pad = w * 0.08;
-        paintGradient(ctx, { x: 0, y: 0, w, h }, BRAND);
-        fillBlock(ctx, canvas.dataset.block, { x: pad, y: pad, w: w - 2 * pad, h: h - 2 * pad, ...BRAND });
+        ctx.clearRect(0, 0, w, h);
+        fillBlock(ctx, canvas.dataset.letters, { ...BRAND, x: 0, y: 0, w, h, phase: canvas.dataset.phase * 1.7 });
     });
 }
 
-const written = [...document.querySelectorAll('[data-title], [data-poster]')]
-    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '')).join('');
+const written = [...document.querySelectorAll('[data-title], [data-poster], [data-letters]')]
+    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '') + (dataset.letters ?? '')).join('');
 loadFonts(written).then(paintAll);
 
 let resizing;
@@ -153,6 +153,33 @@ if (editor) {
         return task;
     };
 
+    const fieldsOf = (row) => [...row.querySelectorAll('[name^="songs["]')];
+    const filled = (row) => fieldsOf(row).some((field) => field.value.trim());
+
+    /** Vacía un puesto entero, con su reseña. Es fácil tocarlo sin querer, así que se puede deshacer. */
+    const drop = (row) => {
+        const before = fieldsOf(row).map((field) => field.value);
+        const name = row.querySelector('[data-title-input]').value.trim() || 'la canción';
+        const note = row.querySelector('[data-removed]');
+        const write = (values) => {
+            fieldsOf(row).forEach((field, i) => { field.value = values[i]; });
+            row.querySelector('textarea').dispatchEvent(new Event('input', { bubbles: true }));
+            dirty = true;
+            refresh();
+        };
+        write(before.map(() => ''));
+        note.querySelector('[data-removed-text]').textContent = `Has quitado ${name}.`;
+        note.hidden = false;
+        live.textContent = `Quitada: ${name}. El puesto ${rows().indexOf(row) + 1} queda libre.`;
+        const undo = note.querySelector('[data-undo]');
+        undo.onclick = () => {
+            write(before);
+            live.textContent = `Vuelve a estar: ${name}`;
+            row.querySelector('[data-remove]').focus();
+        };
+        undo.focus({ preventScroll: true });
+    };
+
     const refresh = () => {
         rows().forEach((row, i) => {
             row.querySelectorAll('[name^="songs["]').forEach((input) => {
@@ -172,6 +199,10 @@ if (editor) {
             const photoText = photo.querySelector('[data-photo-text]');
             photoText.textContent = canvas.dataset.art ? 'Cambiar portada' : 'Poner portada';
             photo.querySelector('input').setAttribute('aria-label', `${photoText.textContent} de ${canvas.dataset.title}`);
+            const remove = row.querySelector('[data-remove]');
+            remove.disabled = !filled(row);
+            remove.setAttribute('aria-label', canvas.dataset.title ? `Quitar ${canvas.dataset.title}` : `Vaciar el puesto ${i + 1}`);
+            if (filled(row)) row.querySelector('[data-removed]').hidden = true;
             const link = row.querySelector('[data-listen]');
             const listen = spotifyUrl({ cover: canvas.dataset.art });
             link.hidden = !listen;
@@ -201,8 +232,10 @@ if (editor) {
     };
 
     list.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-up], [data-down]');
-        if (button) move(button.closest('[data-row]'), 'up' in button.dataset ? -1 : 1);
+        const button = event.target.closest('[data-up], [data-down], [data-remove]');
+        if (!button) return;
+        if ('remove' in button.dataset) drop(button.closest('[data-row]'));
+        else move(button.closest('[data-row]'), 'up' in button.dataset ? -1 : 1);
     });
     list.addEventListener('input', (event) => {
         dirty = true;
@@ -289,10 +322,9 @@ if (editor) {
 
 document.querySelectorAll('[data-stories]').forEach((section) => {
     const data = JSON.parse(section.dataset.stories);
-    section.querySelectorAll('canvas[data-story]').forEach(async (canvas) => {
-        await paintStory(canvas, data);
-        const figure = canvas.closest('figure');
-        if (figure?.querySelector('[data-download]')) wireStoryActions(figure, canvas).refresh(data);
+    section.querySelectorAll('canvas[data-story]').forEach((canvas) => {
+        if (canvas.closest('figure')?.querySelector('[data-edit]')) wireStory(canvas, section.dataset.owner).paint(data);
+        else paintStory(canvas, data);
     });
 });
 

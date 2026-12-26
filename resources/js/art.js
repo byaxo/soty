@@ -77,6 +77,13 @@ function tonesOf(image) {
     return [atLevel(hues[2].h, hues[2].s, LEVELS[0]), atLevel(hues[1].h, hues[1].s, LEVELS[1]), atLevel(main.h, main.s, LEVELS[2])];
 }
 
+/** Los tres tonos de un color elegido a mano, igual de oscuros que los demás para que el texto se lea. */
+export function tonesOfColor(hex) {
+    const [h, s] = toHsl(...[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)));
+    const vivid = Math.min(0.92, s);
+    return [atLevel((h + 0.93) % 1, vivid, LEVELS[0]), atLevel((h + 0.03) % 1, vivid, LEVELS[1]), atLevel(h, vivid, LEVELS[2])];
+}
+
 function toHsl(r, g, b) {
     [r, g, b] = [r / 255, g / 255, b / 255];
     const max = Math.max(r, g, b);

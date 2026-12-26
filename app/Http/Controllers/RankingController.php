@@ -25,7 +25,30 @@ class RankingController extends Controller
         return view('panel.index', [
             'now' => $now,
             'current' => array_map(fn (Period $period) => [$period, $rankings->get($period->key())], $current),
-            'archive' => $rankings->except(array_map(fn (Period $period) => $period->key(), $current)),
+            // Por años, del más reciente al más antiguo. En cada uno, primero el del año y luego sus meses.
+            'archive' => $rankings->except(array_map(fn (Period $period) => $period->key(), $current))
+                ->sortBy(fn (Ranking $ranking) => $ranking->period()->isMonthly())
+                ->groupBy('year')->sortKeysDesc(),
+        ]);
+    }
+
+    /** Un año entero: sus doce meses y, con diciembre, el top del año. */
+    public function calendar(Request $request, ?string $year = null): View
+    {
+        $now = $request->user()->localNow();
+        $years = Period::years($now);
+        $year = (int) ($year ?? $now->year);
+        abort_unless(in_array($year, $years, true), 404);
+
+        $rankings = $request->user()->rankings()->with('songs')->where('year', $year)->get()->keyBy('month');
+
+        return view('panel.calendar', [
+            'now' => $now,
+            'year' => $year,
+            'years' => $years,
+            'annual' => [new Period($year), $rankings->get(0)],
+            'months' => array_map(fn (int $month) => [new Period($year, $month), $rankings->get($month)], range(1, 12)),
+            'done' => $rankings->filter(fn (Ranking $ranking) => $ranking->month > 0 && $ranking->isComplete())->count(),
         ]);
     }
 
@@ -34,7 +57,7 @@ class RankingController extends Controller
         $ranking = $this->find($request, $period);
 
         if (! $period->isOpen($request->user()->localNow())) {
-            return view('panel.closed', ['period' => $period, 'ranking' => $ranking]);
+            return view('panel.closed', ['period' => $period]);
         }
 
         return view('panel.songs', [
@@ -102,21 +125,21 @@ class RankingController extends Controller
 
     /**
      * Siempre a través de la persona autenticada: nadie puede pedir el ranking de otra.
-     * Un periodo sin ranking solo existe si es el actual.
+     * Un periodo sin ranking solo existe si está en el calendario.
      */
     private function find(Request $request, Period $period): ?Ranking
     {
         $ranking = $request->user()->rankings()->with('songs')
             ->where('year', $period->year)->where('month', $period->month)->first();
 
-        abort_unless($ranking || $period->isCurrent($request->user()->localNow()), 404);
+        abort_unless($ranking || $period->isListed($request->user()->localNow()), 404);
 
         return $ranking;
     }
 
     private function ensureOpen(Request $request, Period $period): void
     {
-        abort_unless($period->isOpen($request->user()->localNow()), 403, 'Este ranking está cerrado.');
+        abort_unless($period->isOpen($request->user()->localNow()), 403, 'Este top 5 todavía no se ha abierto.');
     }
 
     /**

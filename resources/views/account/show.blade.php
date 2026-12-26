@@ -13,7 +13,7 @@
                         <select class="input" id="timezone" name="timezone" aria-describedby="timezone-hint">
                             @foreach (timezone_identifiers_list() as $zone)<option @selected(old('timezone', $user->timezone) === $zone)>{{ $zone }}</option>@endforeach
                         </select>
-                        <small id="timezone-hint">Decide cuándo empiezan los dos últimos días del mes.</small>
+                        <small id="timezone-hint">Decide cuándo empieza cada mes.</small>
                         @error('timezone')<p class="error">{{ $message }}</p>@enderror
                     </div>
                     <button class="button">Guardar datos</button>

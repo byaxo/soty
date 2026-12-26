@@ -1,6 +1,6 @@
 // Placa de vidrio sobre un lienzo ya pintado: esmerila lo que tiene detrás, lo dobla en el
 // borde y separa un poco los colores. Va en WebGL para que la historia salga igual en
-// cualquier navegador; si no hay WebGL, la placa es blanca translúcida.
+// cualquier navegador; si no hay WebGL, la placa es translúcida y sin refracción.
 
 const VERTEX = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
 
@@ -11,6 +11,7 @@ uniform vec2 size;
 uniform vec4 rect;   // x, y, ancho y alto, desde arriba a la izquierda
 uniform float radius;
 uniform float tint;
+uniform vec3 tone;
 
 float edge(vec2 at) {
     vec2 q = abs(at - rect.xy - rect.zw * .5) - rect.zw * .5 + radius;
@@ -49,7 +50,7 @@ void main() {
         frost(at - normal * bend, blur).g,
         frost(at - normal * bend * 1.12, blur).b
     );
-    glass = mix(glass, vec3(1.), tint * (1. - .55 * bezel));
+    glass = mix(glass, tone, tint * (1. - .55 * bezel));
 
     // Canto: luz arriba a la izquierda y su rebote en la esquina contraria.
     float rim = 1. - smoothstep(0., 5., -d);
@@ -92,7 +93,8 @@ function engine() {
     return shared;
 }
 
-export function paintGlass(ctx, { x, y, w, h, radius, tint = 0.62 }) {
+/** Con `dark`, el vidrio de la barra de la web: morado muy oscuro, para texto blanco. */
+export function paintGlass(ctx, { x, y, w, h, radius, dark = false }) {
     const source = ctx.canvas;
     try {
         const { canvas, gl, at } = engine();
@@ -105,12 +107,13 @@ export function paintGlass(ctx, { x, y, w, h, radius, tint = 0.62 }) {
         gl.uniform2f(at('size'), canvas.width, canvas.height);
         gl.uniform4f(at('rect'), x, y, w, h);
         gl.uniform1f(at('radius'), radius);
-        gl.uniform1f(at('tint'), tint);
+        gl.uniform1f(at('tint'), dark ? 0.74 : 0.62);
+        gl.uniform3f(at('tone'), ...(dark ? [0.05, 0.02, 0.13] : [1, 1, 1]));
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         ctx.drawImage(canvas, 0, 0);
     } catch {
         ctx.save();
-        ctx.fillStyle = 'rgb(255 255 255 / 0.9)';
+        ctx.fillStyle = dark ? 'rgb(20 8 48 / 0.85)' : 'rgb(255 255 255 / 0.9)';
         ctx.beginPath();
         ctx.roundRect(x, y, w, h, radius);
         ctx.fill();

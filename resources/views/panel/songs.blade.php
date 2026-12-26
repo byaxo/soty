@@ -19,6 +19,7 @@
                         <span class="row__position" data-position>{{ $i + 1 }}</span>
                         <x-cover :title="$row['title']" :artist="$row['artist']" :art="$row['cover']" />
                         <div class="row__fields">
+                            <p class="row__removed wide" data-removed hidden><span data-removed-text></span><button class="button button--quiet button--small" type="button" data-undo>Deshacer</button></p>
                             <input type="hidden" name="songs[{{ $i }}][cover]" value="{{ $row['cover'] }}" data-cover-input>
                             <input type="hidden" name="songs[{{ $i }}][was]" value="{{ $row['was'] }}">
                             <div class="field">
@@ -44,6 +45,7 @@
                         <div class="row__move">
                             <button class="move button button--quiet" type="button" data-up aria-label="Subir un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 14V3M3 8l5-5 5 5"/></svg></button>
                             <button class="move button button--quiet" type="button" data-down aria-label="Bajar un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 2v11M3 8l5 5 5-5"/></svg></button>
+                            <button class="move button button--quiet" type="button" data-remove><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg></button>
                         </div>
                     </li>
                 @endforeach

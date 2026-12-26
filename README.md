@@ -45,11 +45,19 @@ Los colores del fondo salen de la portada de tu canción.
 | :---: | :---: |
 | <img src="docs/historia-top.webp" width="300" alt="Historia con el top 5: la número 1 en grande y las otras cuatro debajo"> | <img src="docs/historia-cancion.webp" width="300" alt="Historia con la portada, el título y la dedicatoria"> |
 
+### Cámbialas a tu gusto
+
+Cinco plantillas, el fondo, el vidrio, todos los textos y hasta el ancho de cada letra, como en el logo.
+
+<img src="docs/editor.webp" width="100%" alt="Editor de historias: a la izquierda, la historia; a la derecha, las plantillas, los fondos y los textos">
+
 ### Con cuenta, todos los años y todos los meses
 
-Se guarda todo, puedes escribir una reseña de cada canción y, los dos últimos días de cada mes, se abre el top 5 mensual: tu *sotm*, *song of the month*.
+Se guarda todo en tu panel, año a año. Puedes escribir una reseña de cada canción y, además del top del año, hacer uno cada mes: tu *sotm*, *song of the month*. El calendario enseña cada año entero, desde 2023.
 
 <img src="docs/panel.webp" width="100%" alt="Panel con el top 5 del año y el de diciembre">
+
+<img src="docs/calendario.webp" width="100%" alt="Calendario de 2026: cada mes con la portada de su canción y diciembre con el top del mes y el del año">
 
 De esas cinco, una se lleva la dedicatoria:
 
@@ -119,7 +127,8 @@ Laravel 13, Blade y JavaScript sin framework, sobre PostgreSQL, PHP-FPM y Caddy.
 - `app/Support/RecoveryCode.php`: el código que sustituye al correo.
 - `resources/js/maker.js`, `tiles.js` y `draft.js`: el recorrido sin cuenta, la rejilla de portadas y lo que se guarda en el navegador.
 - `resources/js/cover.js` y `OwnCoverController.php`: las portadas que pone cada persona.
-- `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).
+- `resources/js/stories.js` y `templates.js`: las dos historias (1080 × 1920) y sus cinco plantillas.
+- `resources/js/editor.js`: el editor de historias. Los cambios se guardan en el navegador.
 - `resources/js/phone.js` y `android/`: «Subir a story», desde el navegador y desde la app.
 
 ## Licencia

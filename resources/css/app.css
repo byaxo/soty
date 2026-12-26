@@ -227,6 +227,7 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .photo.is-busy { opacity: 0.55; pointer-events: none; }
 .story-pair + .credit { margin-top: 2.5rem; }
 .archive .credit { grid-column: 1 / -1; }
+.calendar .credit img { filter: invert(1); }
 .poster { width: 100%; aspect-ratio: 4 / 5; border-radius: 1.25rem; }
 .story { width: 100%; aspect-ratio: 9 / 16; border-radius: 1.5rem; background: var(--fill); }
 
@@ -253,8 +254,8 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .duo p { max-width: 32em; }
 
 /* Los días del mes: finos los cerrados, anchos los dos que abren. */
-.days { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.6rem; padding-top: 0.5rem; font: 400 1.5rem/1.2 var(--display); font-stretch: 50%; color: var(--soft); }
-.days .open { color: #000; font-size: clamp(3.5rem, 6vw, 5.5rem); font-weight: 850; font-stretch: 130%; line-height: 0.95; }
+.days { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.1rem 0.8rem; padding-top: 0.5rem; font: 400 1.5rem/1.2 var(--display); font-stretch: 50%; color: var(--soft); }
+.days .open { color: #000; font-size: clamp(2.4rem, 4.4vw, 4rem); font-weight: 850; font-stretch: 130%; line-height: 0.95; }
 
 .sample { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(2rem, 6vw, 6rem); align-items: center; }
 .sample > div > * + * { margin-top: 1.25rem; }
@@ -350,9 +351,15 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .board { display: grid; grid-template-columns: repeat(2, minmax(0, 27rem)); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: start; }
 .period { display: grid; gap: 1.1rem; }
 .past { margin-top: 3.5rem; }
+.past h3 { margin-top: 2.2rem; font-size: 1.6rem; font-weight: 500; letter-spacing: -0.02em; }
+.past .archive { margin-top: 0.9rem; }
 .archive { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr)); gap: 2rem clamp(1.5rem, 4vw, 3.5rem); margin-top: 1.4rem; }
-.archive li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.6rem 1rem; }
-.archive .covers { grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
+.archive li { display: grid; align-content: start; gap: 0.25rem; }
+.archive li p { overflow-wrap: anywhere; }
+.archive__links { display: flex; flex-wrap: wrap; gap: 0 1.2rem; }
+.archive__links a { padding-block: 0.45rem; }
+.verdict { margin-block: 1.6rem; overflow-wrap: anywhere; }
+.archive .covers { grid-row: 1; margin-bottom: 0.4rem; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.4rem; }
 
 .steps { display: inline-flex; flex-wrap: wrap; gap: 0.2rem; padding: 0.3rem; margin-bottom: 2rem; border-radius: 1.6rem; background: var(--fill); font-weight: 550; counter-reset: step; }
 .steps li { counter-increment: step; }
@@ -363,12 +370,15 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .steps .off { color: #62626c; }
 
 .page-head { max-width: 46rem; margin-bottom: 2.25rem; }
-.page-head > * + * { margin-top: 0.8rem; }
+.page-head > * + *, .page-head--split p { margin-top: 0.8rem; }
+.page-head--split { max-width: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.page-head--split > .button { gap: 0.6rem; margin-top: 0.3rem; }
 
 .row { display: grid; grid-template-columns: 2rem 9.5rem minmax(0, 1fr) auto; gap: 1rem 1.4rem; align-items: start; padding-block: 1.6rem; border-top: 1px solid var(--line); }
 .row__position { font-size: 2.2rem; line-height: 1; font-weight: 500; letter-spacing: -0.03em; }
 .row__fields { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0.9rem; }
 .row__fields .wide { grid-column: 1 / -1; }
+.row__removed { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1rem; overflow-wrap: anywhere; }
 .row__move { display: grid; gap: 0.4rem; }
 .move { width: 2.75rem; height: 2.75rem; padding: 0; min-height: 0; }
 .move svg { width: 1.05rem; height: 1.05rem; }
@@ -396,6 +406,155 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .tracklist strong { display: block; font-weight: 600; }
 .tracklist .review { grid-column: 3; white-space: pre-line; }
 .tracklist + .actions { margin-top: 1.5rem; }
+
+/* Calendario: va sobre el degradado, sin hoja. Cada mes hecho es su portada con una placa de
+   vidrio encima; los que faltan son vidrio vacío. Once meses y diciembre, que ocupa cuatro
+   casillas porque lleva dentro el top del año: 15 en total, 5 × 3 o 3 × 5. */
+
+.calendar { display: grid; gap: 1.5rem; padding: 1.4rem 0.4rem 0.4rem 0.6rem; }
+.calendar__head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
+.calendar__head p { margin-top: 0.6rem; max-width: 36em; }
+.years { max-width: 100%; border-radius: 9rem; }
+.years ul { display: flex; padding: 0.35rem; overflow-x: auto; scrollbar-width: none; border-radius: inherit; }
+.years a { display: block; padding: 0.55rem 1.15rem; border-radius: 9rem; font-weight: 600; text-decoration: none; }
+.years a:hover { background: rgb(255 255 255 / 0.16); }
+.years [aria-current] { background: rgb(255 255 255 / 0.92); color: #000; box-shadow: 0 0.5rem 1rem -0.5rem rgb(0 0 0 / 0.5); }
+
+.months { container-type: inline-size; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--gap); }
+.months > li { min-width: 0; aspect-ratio: 1; }
+.months > .december { grid-area: 2 / 4 / 4 / 6; display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); padding: var(--gap); }
+
+.month { --edge: rgb(255 255 255 / 0.3); position: relative; display: block; height: 100%; border-radius: clamp(1rem, 2.4cqw, 1.75rem); overflow: hidden; isolation: isolate; color: #fff; text-decoration: none; }
+.month::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px var(--edge), inset 0 1.5px 0 rgb(255 255 255 / 0.45); pointer-events: none; }
+.month:focus-visible { outline-offset: 2px; }
+.month .cover { height: 100%; border-radius: 0 !important; background: none; transition: scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1); }
+a.month:hover .cover { scale: 1.05; }
+.month.is-now { --edge: #fff; }
+.month.is-now::after { box-shadow: inset 0 0 0 3px #fff; }
+
+/* La placa: vidrio claro con texto negro, legible sobre cualquier portada. */
+.month__plate { position: absolute; inset: auto clamp(0.35rem, 0.9cqw, 0.6rem) clamp(0.35rem, 0.9cqw, 0.6rem); padding: clamp(0.35rem, 0.9cqw, 0.65rem) clamp(0.55rem, 1.4cqw, 1rem); border-radius: clamp(0.7rem, 1.7cqw, 1.2rem); background: rgb(255 255 255 / 0.66); color: #000; -webkit-backdrop-filter: blur(12px) saturate(1.8); backdrop-filter: blur(12px) saturate(1.8); box-shadow: 0 0.6rem 1.4rem -0.6rem rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(255 255 255 / 0.55), inset 0 1.5px 0 rgb(255 255 255 / 0.9); line-height: 1.25; }
+.month__plate.has-lens { backdrop-filter: var(--lens) saturate(1.7); }
+.month__plate > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.month strong { font-weight: 650; font-size: clamp(0.85rem, 1.55cqw, 1.1rem); }
+.month small { font-size: clamp(0.78rem, 1.3cqw, 0.95rem); }
+
+/* Spotify pide la portada entera y sin nada encima: la placa va debajo. */
+.is-whole { background: rgb(20 8 48 / 0.3); }
+.is-whole .cover { width: auto; height: 68%; aspect-ratio: 1; margin: 5% auto 0; border-radius: 4px !important; }
+
+/* Vidrio vacío, con el nombre del mes en las letras de la marca. */
+.month--empty { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(0.4rem, 1cqw, 0.8rem); padding: clamp(0.65rem, 1.7cqw, 1.2rem); background: rgb(20 8 48 / 0.3); }
+.month--empty canvas { width: 100%; height: 100%; min-height: 0; }
+.month--empty small { display: flex; align-items: center; gap: clamp(0.15rem, 0.6cqw, 0.35rem); line-height: 1.2; font-weight: 600; }
+.month--empty .icon { width: 1.15em; height: 1.15em; stroke-width: 2.4; }
+a.month--empty { transition: background-color 0.2s; }
+a.month--empty:hover { background: rgb(255 255 255 / 0.18); }
+.month--later { background: rgb(20 8 48 / 0.16); --edge: rgb(255 255 255 / 0.14); }
+.month--later canvas { opacity: 0.45; }
+.month--later small { font-weight: 450; }
+
+/* En las pantallas más estrechas, sin el signo cabe el texto en una línea. */
+@container (max-width: 21rem) {
+    li:not(.december) > a.month--empty small { font-size: 0.75rem; white-space: nowrap; }
+    li:not(.december) > .month--empty .icon { display: none; }
+}
+
+/* Diciembre: dos tops en una casilla, cada uno con su portada a un lado. */
+.december .month { min-height: 0; }
+.december .month--done { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: clamp(0.5rem, 1.8cqw, 1.3rem); padding: clamp(0.4rem, 1cqw, 0.7rem); background: rgb(20 8 48 / 0.3); }
+.december .month--done .cover { width: auto; height: 100%; min-height: 0; aspect-ratio: 1; border-radius: clamp(0.65rem, 1.6cqw, 1.2rem) !important; }
+.december a.month:hover .cover { scale: 1; }
+.december .month__side { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: clamp(0.3rem, 1cqw, 0.8rem); min-width: 0; min-height: 0; padding-block: clamp(0.2rem, 0.7cqw, 0.5rem); padding-right: clamp(0.2rem, 0.9cqw, 0.7rem); }
+.december .month__side canvas { width: 100%; height: 100%; min-height: 0; }
+.december .month__side > span { line-height: 1.25; }
+.december .month__side > span > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+@media (max-width: 60rem) {
+    .calendar { padding: 0.8rem 0 0; }
+    .calendar__head > div { padding-inline: 0.75rem; }
+}
+@media (max-width: 44rem) {
+    .months { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .months > .december { grid-area: 4 / 2 / 6 / 4; padding: 0.4rem; gap: 0.4rem; border-radius: 1.3rem; }
+}
+
+/* Editor de historias: la historia flota sobre el vidrio y la hoja lleva los mandos. */
+.is-editing { overflow: hidden; }
+.editor { width: 100%; max-width: none; height: 100%; max-height: none; padding: var(--gap); border: 0; background: none; color: #fff; }
+.editor[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 46rem); gap: var(--gap); }
+.editor::backdrop { background: rgb(20 8 48 / 0.72); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); }
+.editor__view { display: grid; place-items: center; min-width: 0; min-height: 0; container-type: size; }
+.editor__view .story { width: min(94cqw, 94cqh * 9 / 16); border-radius: 1.75rem; box-shadow: 0 2.5rem 5rem -1.5rem rgb(0 0 0 / 0.65), 0 0 0 1px rgb(255 255 255 / 0.22); cursor: pointer; }
+.editor__panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; border-radius: var(--r-sheet); background: #fff; color: var(--ink); overflow: hidden; }
+.editor__panel :focus-visible { outline-color: var(--focus); }
+.editor__head, .editor__foot { display: flex; align-items: center; gap: 0.6rem; padding: 1.1rem clamp(1.1rem, 2.4vw, 1.9rem); }
+.editor__head { justify-content: space-between; }
+.editor__foot { flex-wrap: wrap; border-top: 1px solid var(--line); }
+.editor__scroll { display: grid; align-content: start; gap: 2rem; padding: 0.4rem clamp(1.1rem, 2.4vw, 1.9rem) 2rem; overflow-y: auto; overscroll-behavior: contain; }
+.editor__scroll:focus { outline: none; }
+.editor fieldset { min-width: 0; padding: 0; border: 0; }
+.editor legend { padding: 0; margin-bottom: 0.7rem; font-size: 1.2rem; font-weight: 600; letter-spacing: -0.015em; }
+.editor small { display: block; margin-top: 0.7rem; font-size: 0.93rem; color: var(--soft); }
+
+.edit-templates > div { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(0.5rem, 1.4vw, 0.9rem); }
+.edit-templates label { cursor: pointer; text-align: center; font-size: 0.93rem; line-height: 1.3; }
+.edit-templates canvas { width: 100%; aspect-ratio: 9 / 16; margin-bottom: 0.55rem; border-radius: 0.75rem; background: var(--fill); }
+.edit-templates :checked ~ canvas { outline: 3px solid #000; outline-offset: 2px; }
+.edit-templates :checked ~ span { font-weight: 700; }
+.edit-templates :focus-visible ~ canvas { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.edit-backgrounds > div, .edit-backgrounds > div > div { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.edit-backgrounds legend span { font-weight: 450; }
+.edit-backgrounds > div > div label { cursor: pointer; }
+.edit-backgrounds i { display: block; width: 2.75rem; height: 2.75rem; border-radius: 50%; overflow: hidden; }
+.edit-backgrounds i img { width: 100%; height: 100%; object-fit: cover; filter: blur(5px); scale: 1.35; }
+.edit-backgrounds :checked ~ i { outline: 3px solid #000; outline-offset: 2px; }
+.edit-backgrounds :focus-visible ~ i { outline: 3px solid var(--focus); outline-offset: 2px; }
+.edit-colour, .edit-photo { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.75rem; padding: 0.3rem 1.1rem 0.3rem 0.5rem; border-radius: 9rem; background: var(--fill); font-weight: 600; cursor: pointer; }
+.edit-photo { padding-left: 0.85rem; }
+.edit-colour input { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; overflow: hidden; cursor: pointer; }
+.edit-colour input::-webkit-color-swatch-wrapper { padding: 0; }
+.edit-colour input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.edit-colour.is-on, .edit-photo.is-on { background: #000; color: #fff; }
+.edit-colour:has(:focus-visible), .edit-photo:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.edit-glass .pick { margin-right: 0.4rem; }
+.edit-texts > .hint { margin-bottom: 1.1rem; max-width: 34em; }
+.edit-texts > div { display: grid; gap: 1.1rem; margin-bottom: 1.3rem; }
+.edit-song { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 0.7rem; }
+.edit-song:has(> b) { grid-template-columns: 1.3rem minmax(0, 1fr) minmax(0, 1fr); }
+.edit-song > b { padding-top: 2.45rem; font-size: 1.35rem; line-height: 1; font-weight: 600; }
+.edit-song + .edit-song label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.edit-song + .edit-song > b { padding-top: 0.85rem; }
+.edit-field { min-width: 0; }
+.edit-field > div:first-of-type { position: relative; }
+.edit-field .input:has(~ .edit-stretch:not([hidden])) { padding-right: 5.6rem; }
+.edit-stretch { position: absolute; top: 0.3rem; right: 0.3rem; min-height: 2.4rem; padding: 0 0.8rem; border: 0; border-radius: 0.8rem; background: var(--fill); font-size: 0.93rem; font-weight: 600; cursor: pointer; }
+.edit-stretch:hover { background: var(--line); }
+.edit-stretch[aria-expanded='true'] { background: #000; color: #fff; }
+.edit-stretch:disabled { opacity: 0.4; cursor: default; }
+.edit-letters { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; padding-top: 0.35rem; }
+.edit-letters > span { display: flex; flex-wrap: wrap; gap: 0.2rem; }
+.edit-letters button { -webkit-user-select: none; user-select: none; touch-action: manipulation; display: grid; place-items: center; min-width: 1.75rem; height: 2.75rem; padding: 0 0.3rem; border: 0; border-radius: 0.6rem; background: var(--fill); font: 850 1.5rem/1 var(--display); cursor: pointer; }
+.edit-letters button:hover { background: var(--line); }
+.edit-letters button:not([data-width='0']) { background: #000; color: #fff; }
+.edit-letters [data-width='2'] span { scale: 1.5 1; margin-inline: 0.4rem; }
+
+@media (max-width: 60rem) {
+    .editor { padding: 0; }
+    .editor[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: 38% minmax(0, 1fr); gap: 0; }
+    .editor__view .story { border-radius: 1rem; }
+    .editor__panel { border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
+    .editor__head { padding-block: 0.7rem 0.5rem; }
+    .editor__foot { padding-block: 0.7rem max(0.7rem, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 34rem) {
+    .edit-song:has(> b) { grid-template-columns: 1.3rem minmax(0, 1fr); }
+    .edit-song:has(> b) .edit-field:last-child { grid-column: 2; }
+    .edit-song:not(:has(> b)) { grid-template-columns: minmax(0, 1fr); }
+    .editor__foot .button { flex: 1; padding-inline: 0.8rem; }
+}
 
 /* Cuenta y textos legales */
 
@@ -499,14 +658,14 @@ body:has(> .errorpage) { background: linear-gradient(120deg, #2400a9 15%, #6a0a8
 /* Con menos transparencia (en Windows basta con apagar sus efectos) el vidrio sigue ahí, pero lo que
    lleva texto oscuro encima deja pasar mucho menos fondo. */
 @media (prefers-reduced-transparency: reduce) {
-    .toplist, .results, .savebar, .tray { background: rgb(255 255 255 / 0.86); }
+    .toplist, .results, .savebar, .tray, .month__plate { background: rgb(255 255 255 / 0.86); }
 }
 
 /* Quien pide más contraste recibe superficies opacas. */
 @media (prefers-contrast: more) {
-    .glass, .tabs, .toplist, .results, .savebar, .tray { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-    .glass { background: #17102e; }
-    .sheet, .toplist, .results, .savebar, .tray { background: #fff; }
+    .glass, .tabs, .month__plate, .toplist, .results, .savebar, .tray { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+    .glass, .month--empty, .december .month--done { background: #17102e; }
+    .sheet, .month__plate, .toplist, .results, .savebar, .tray { background: #fff; }
 }
 @media (prefers-contrast: more) and (max-width: 60rem) {
     .tabs { background: #fff; }
