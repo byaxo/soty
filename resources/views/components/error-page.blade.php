@@ -10,7 +10,7 @@
     @vite('resources/css/app.css')
 </head>
 <body>
-    <main class="wrap errorpage">
+    <main class="errorpage glass">
         <h1>{{ $title }}</h1>
         <p class="lead">{{ $slot }}</p>
         <a class="button" href="/">Ir al inicio</a>

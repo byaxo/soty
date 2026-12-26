@@ -1,5 +1,5 @@
-<x-layout :title="'Top 5 de '.$period->label()">
-    <div class="narrow page">
+<x-layout :title="'Top 5 de '.$period->label()" :songs="$ranking?->songs" :index="($ranking?->winner_position ?? 1) - 1">
+    <div class="sheet sheet--read">
         <div class="page-head">
             <h1>Top 5 de {{ $period->label() }}</h1>
             @if ($period->isCurrent(auth()->user()->localNow()))
@@ -20,7 +20,7 @@
                 @endforeach
             </ol>
         @endif
-        <p class="page actions">
+        <p class="actions">
             @if ($ranking?->isComplete())<a class="button" href="{{ route('rankings.stories', $period->key()) }}">Ver historias</a>@endif
             <a href="{{ route('panel') }}">Volver al panel</a>
         </p>

@@ -2,8 +2,8 @@
     $picked = old('winner_position', $ranking->winner_position);
     $dedication = old('dedication', $ranking->dedication);
 @endphp
-<x-layout :title="'Tu '.$period->winnerName()">
-    <div class="wrap page">
+<x-layout :title="'Tu '.$period->winnerName()" :songs="$ranking?->songs" :index="($ranking?->winner_position ?? 1) - 1">
+    <div class="sheet">
         <x-steps :period="$period" :ranking="$ranking" :step="2" />
         <div class="page-head">
             <h1>Quédate con una</h1>

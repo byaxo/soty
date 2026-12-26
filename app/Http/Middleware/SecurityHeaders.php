@@ -30,7 +30,9 @@ class SecurityHeaders
 
         // Nada personal debe quedar en la caché del navegador ni en la de un proxy.
         if ($request->hasSession() && $request->user()) {
-            $response->headers->set('Cache-Control', 'no-store, private');
+            // Las portadas son públicas: una hora en el navegador evita pedirlas en cada página.
+            $cacheable = $request->routeIs('covers.show') && $response->isOk();
+            $response->headers->set('Cache-Control', $cacheable ? 'private, max-age=3600' : 'no-store, private');
         }
 
         return $response;

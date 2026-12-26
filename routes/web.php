@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\RankingController;
 use Illuminate\Support\Facades\Route;
 
@@ -15,6 +16,12 @@ Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::
     Route::get('/panel/{period}/favorita', 'winner')->name('rankings.winner');
     Route::put('/panel/{period}/favorita', 'updateWinner')->name('rankings.winner.update');
     Route::get('/panel/{period}/historias', 'stories')->name('rankings.stories');
+});
+
+Route::middleware('auth')->controller(CatalogController::class)->group(function () {
+    Route::get('/canciones', 'search')->middleware('throttle:search')->name('songs.search');
+    Route::get('/portadas/{cover}/{size}', 'cover')->middleware('throttle:covers')
+        ->where(['cover' => '[0-9a-f]{32}', 'size' => '250|500|1000'])->name('covers.show');
 });
 
 Route::middleware(['auth', 'throttle:account'])->controller(AccountController::class)->group(function () {

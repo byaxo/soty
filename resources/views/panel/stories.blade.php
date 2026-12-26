@@ -4,11 +4,11 @@
         'period' => ['short' => $period->isMonthly() ? $period->monthName() : $period->label()],
         'winner' => $ranking->winner_position,
         'dedication' => $ranking->dedication,
-        'songs' => $ranking->songs->map->only('title', 'artist'),
+        'songs' => $ranking->songs->map->card(),
     ];
 @endphp
-<x-layout title="Tus historias">
-    <div class="wrap page">
+<x-layout title="Tus historias" :songs="$ranking?->songs" :index="($ranking?->winner_position ?? 1) - 1">
+    <div class="sheet">
         <x-steps :period="$period" :ranking="$ranking" :step="3" />
         <div class="page-head">
             <h1>Tus historias</h1>

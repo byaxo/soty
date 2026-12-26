@@ -50,7 +50,7 @@ class Ranking extends Model
      * Sustituye las canciones. Cada una puede traer en "was" la posición que
      * ocupaba, para que la favorita se conserve al reordenar.
      *
-     * @param  list<array{title: string, artist: string, review?: ?string, was?: int|string|null}>  $songs
+     * @param  list<array{title: string, artist: string, cover?: ?string, review?: ?string, was?: int|string|null}>  $songs
      */
     public function replaceSongs(array $songs): void
     {
@@ -65,6 +65,7 @@ class Ranking extends Model
                     'position' => $index + 1,
                     'title' => $song['title'],
                     'artist' => $song['artist'],
+                    'cover' => $song['cover'] ?? null,
                     'review' => $song['review'] ?? null,
                 ]);
 

@@ -3,7 +3,7 @@
     $showCodes = $confirmed && in_array(session('status'), ['two-factor-authentication-confirmed', 'recovery-codes-generated'], true);
 @endphp
 <x-layout title="Segundo paso">
-    <div class="narrow page stack">
+    <div class="sheet sheet--read stack">
         <h1>Segundo paso al entrar</h1>
         @if ($confirmed)
             <p class="lead">Está activado. Al entrar te pediremos un código de tu app de autenticación.</p>

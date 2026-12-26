@@ -1,12 +1,12 @@
-<x-layout :title="'Top 5 de '.$period->label()">
-    <div class="wrap page">
+<x-layout :title="'Top 5 de '.$period->label()" :songs="$ranking?->songs">
+    <div class="sheet">
         <x-steps :period="$period" :ranking="$ranking" :step="1" />
         <div class="page-head">
             <h1>Tu top 5 de {{ $period->label() }}</h1>
-            <p class="lead">Ordénalas de la que más te gusta a la que menos. Puedes guardar a medias y volver luego.</p>
+            <p class="lead">Busca cada canción por su título y elígela para traer su portada. Si no aparece, escríbela a mano.</p>
         </div>
 
-        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor>
+        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}">
             @csrf
             @method('put')
             @error('songs')<p class="error">{{ $message }}</p>@enderror
@@ -15,12 +15,13 @@
                 @foreach ($rows as $i => $row)
                     <li class="row" data-row>
                         <span class="row__position" data-position>{{ $i + 1 }}</span>
-                        <x-cover :title="$row['title']" :artist="$row['artist']" />
+                        <x-cover :title="$row['title']" :artist="$row['artist']" :art="$row['cover']" />
                         <div class="row__fields">
+                            <input type="hidden" name="songs[{{ $i }}][cover]" value="{{ $row['cover'] }}" data-cover-input>
                             <input type="hidden" name="songs[{{ $i }}][was]" value="{{ $row['was'] }}">
                             <div class="field">
                                 <label for="title-{{ $i }}">Canción</label>
-                                <input class="input" id="title-{{ $i }}" name="songs[{{ $i }}][title]" value="{{ $row['title'] }}" maxlength="120" autocomplete="off" data-title-input @error("songs.$i.title") aria-invalid="true" aria-describedby="title-{{ $i }}-error" @enderror>
+                                <input class="input" id="title-{{ $i }}" name="songs[{{ $i }}][title]" value="{{ $row['title'] }}" maxlength="120" autocomplete="off" placeholder="Busca por título o artista" data-title-input @error("songs.$i.title") aria-invalid="true" aria-describedby="title-{{ $i }}-error" @enderror>
                                 @error("songs.$i.title")<p class="error" id="title-{{ $i }}-error">{{ $message }}</p>@enderror
                             </div>
                             <div class="field">
@@ -36,15 +37,15 @@
                             </div>
                         </div>
                         <div class="row__move">
-                            <button class="move" type="button" data-up aria-label="Subir un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 14V3M3 8l5-5 5 5"/></svg></button>
-                            <button class="move" type="button" data-down aria-label="Bajar un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 2v11M3 8l5 5 5-5"/></svg></button>
+                            <button class="move button button--quiet" type="button" data-up aria-label="Subir un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 14V3M3 8l5-5 5 5"/></svg></button>
+                            <button class="move button button--quiet" type="button" data-down aria-label="Bajar un puesto"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M8 2v11M3 8l5 5 5-5"/></svg></button>
                         </div>
                     </li>
                 @endforeach
             </ol>
             <div class="savebar actions">
                 <button class="button">Guardar top 5</button>
-                <span class="hint">Las reseñas solo las ves tú.</span>
+                <span class="hint">Puedes guardar a medias. Las reseñas solo las ves tú.</span>
             </div>
         </form>
     </div>

@@ -1,67 +1,111 @@
-import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintBand } from './type.js';
+import { artOf, loadArt } from './art.js';
+import { paintGlass } from './glass.js';
+import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintBand, paintCover, paintGradient, spareStyle } from './type.js';
 
 const W = 1080;
 const H = 1920;
-const M = 64;
+const M = 72;
 
 // Instagram tapa unos 250 px arriba y 200 abajo con su propia interfaz: ahí no va texto.
 const TOP = 250;
 const BOTTOM = 1720;
 
-function signature(ctx, name, ink) {
-    fillBlock(ctx, 'soty', { x: M, y: BOTTOM - 46, w: 170, h: 62, ink, phase: 5.2, pitch: 1.9, upper: false });
-    ctx.fillStyle = ink;
+function frame(ctx, style, heading, name) {
+    paintGradient(ctx, { x: 0, y: 0, w: W, h: H }, style);
+    ctx.fillStyle = style.ink;
+    ctx.textAlign = 'left';
+    bodyText(ctx, heading, M, TOP + 58, { size: 66, weight: 600, maxWidth: W - 2 * M });
+    fillBlock(ctx, 'soty', { x: M, y: BOTTOM - 46, w: 170, h: 62, ink: style.ink, phase: 5.2, pitch: 1.9, upper: false });
     ctx.textAlign = 'right';
-    bodyText(ctx, name, W - M, BOTTOM - 4, { size: 38, maxWidth: 620 });
+    ctx.fillStyle = style.ink;
+    bodyText(ctx, name, W - M, BOTTOM - 4, { size: 38, weight: 600, maxWidth: 620 });
+    ctx.textAlign = 'left';
 }
 
+/** Recorta con esquinas redondeadas mientras dura `draw`. */
+function rounded(ctx, x, y, w, h, radius, draw) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    draw();
+    ctx.restore();
+}
+
+/** La número 1 en grande y las otras cuatro en una placa de vidrio que la pisa. */
 function topFive(ctx, { songs, period, name }) {
     const styles = assignStyles(songs);
-    const heading = 118;
-    const ends = [750, 968, 1186, 1404, H];
-    let y = 0;
+    frame(ctx, spareStyle(songs), `Mi top 5 de ${period.short}`, name);
 
-    songs.forEach((song, i) => {
-        const first = i === 0;
-        paintBand(ctx, {
-            y, w: W, h: ends[i] - y, pad: M, position: i + 1, song, style: styles[i],
-            size: first ? 42 : 34,
-            inset: first ? TOP + heading - 40 : -14,
-            outset: i === 4 ? H - BOTTOM + 66 : -14,
-        });
-        y = ends[i];
+    const cover = { x: M, y: TOP + 112, w: W - 2 * M, h: 590 };
+    if (artOf(songs[0])) {
+        rounded(ctx, cover.x, cover.y, cover.h, cover.h, 48, () => paintCover(ctx, cover.h, songs[0], styles[0], cover.x, cover.y));
+        const x = cover.x + cover.h + 40;
+        const maxWidth = W - M - x;
+        ctx.fillStyle = '#fff';
+        bodyText(ctx, '1', x, cover.y + 128, { size: 170, weight: 600, maxWidth });
+        const used = bodyBlock(ctx, songs[0].title, x, cover.y + 176, { maxWidth, maxHeight: 250, max: 64, min: 36, weight: 700, leading: 1.08 });
+        bodyText(ctx, songs[0].artist, x, cover.y + 176 + used + 46, { size: 40, weight: 500, maxWidth });
+    } else rounded(ctx, cover.x, cover.y, cover.w, cover.h, 56, () => {
+        paintBand(ctx, { ...cover, pad: 52, size: 42, position: 1, song: songs[0], style: styles[0], foot: 40 });
     });
 
-    ctx.fillStyle = styles[0].ink;
-    ctx.textAlign = 'left';
-    bodyText(ctx, `Mi top 5 de ${period.short}`, M, TOP + 62, { size: 66, maxWidth: W - 2 * M });
-    signature(ctx, name, styles[4].ink);
+    const slab = { x: 40, y: cover.y + cover.h - 46, w: W - 80, h: 712, radius: 68 };
+    paintGlass(ctx, slab);
+    const row = (slab.h - 56) / 4;
+    const side = 132;
+    songs.slice(1).forEach((song, i) => {
+        const y = slab.y + 28 + i * row;
+        const [cx, cy] = [slab.x + 118, y + (row - side) / 2];
+        rounded(ctx, cx, cy, side, side, 30, () => {
+            paintCover(ctx, side, song, styles[i + 1], cx, cy);
+        });
+        ctx.fillStyle = '#000';
+        const text = cx + side + 34;
+        const maxWidth = slab.x + slab.w - 40 - text;
+        bodyText(ctx, String(i + 2), slab.x + 50, y + row / 2 + 20, { size: 56, weight: 600, maxWidth: 60 });
+        bodyText(ctx, song.title, text, y + row / 2 - 6, { size: 50, weight: 700, maxWidth });
+        bodyText(ctx, song.artist, text, y + row / 2 + 44, { size: 38, weight: 500, maxWidth });
+    });
 }
 
+/** La portada (o el título a toda página, si no la hay) y una placa de vidrio que la pisa. */
 function winner(ctx, { songs, period, name, winner: position, dedication }) {
     const style = assignStyles(songs)[position - 1];
     const song = songs[position - 1];
-    const maxWidth = W - 2 * M;
+    const art = artOf(song);
+    const top = TOP + 112;
+    const slab = { x: 40, w: W - 80, radius: 68 };
+    const pad = 56;
+    const maxWidth = slab.w - 2 * pad;
+    frame(ctx, style, `Mi canción de ${period.short}`, name);
 
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = style.ink;
-    ctx.textAlign = 'left';
-    bodyText(ctx, `Mi canción de ${period.short}`, M, TOP + 62, { size: 66, maxWidth });
+    if (art) {
+        const side = W - 2 * M;
+        rounded(ctx, M, top, side, side, 56, () => ctx.drawImage(art, M, top, side, side));
+        slab.y = top + side - (dedication ? 130 : 60);
+    } else {
+        slab.y = BOTTOM - 104 - (dedication ? 420 : 190);
+        fillBlock(ctx, song.title, { x: M, y: top, w: W - 2 * M, h: slab.y + 12 - top, ...style });
+    }
+    slab.h = BOTTOM - 104 - slab.y;
+    paintGlass(ctx, slab);
 
-    const end = dedication ? 1190 : 1480;
-    fillBlock(ctx, song.title, { x: M, y: TOP + 120, w: maxWidth, h: end - TOP - 120, ...style });
-    ctx.fillStyle = style.ink;
-    bodyText(ctx, song.artist, M, end + 82, { size: 62, maxWidth });
-    if (dedication) bodyBlock(ctx, dedication, M, end + 140, { maxWidth, maxHeight: BOTTOM - 100 - end - 140, max: 58, min: 38 });
-
-    signature(ctx, name, style.ink);
+    ctx.fillStyle = '#000';
+    let y = slab.y + 48;
+    if (art) y += bodyBlock(ctx, song.title, slab.x + pad, y, { maxWidth, maxHeight: 136, max: 68, min: 40, weight: 700, leading: 1.08 }) + 4;
+    bodyText(ctx, song.artist, slab.x + pad, y + (art ? 44 : 64), { size: art ? 44 : 58, weight: art ? 500 : 700, maxWidth });
+    y += art ? 78 : 100;
+    if (dedication) bodyBlock(ctx, dedication, slab.x + pad, y, { maxWidth, maxHeight: slab.y + slab.h - 36 - y, max: 52, min: 30 });
 }
 
 export async function paintStory(canvas, data) {
     canvas.width = W;
     canvas.height = H;
-    await loadFonts(data.songs.map((song) => song.title + song.artist).join('') + data.name + (data.dedication ?? ''));
+    await Promise.all([
+        loadFonts(data.songs.map((song) => song.title + song.artist).join('') + data.name + (data.dedication ?? '')),
+        loadArt(data.songs, true),
+    ]);
     (canvas.dataset.story === 'winner' ? winner : topFive)(canvas.getContext('2d'), data);
 }
 

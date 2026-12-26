@@ -124,13 +124,13 @@ class RankingController extends Controller
      */
     private function rows(Request $request, ?Ranking $ranking): array
     {
-        $saved = $ranking?->songs->map(fn ($song) => [...$song->only('title', 'artist', 'review'), 'was' => $song->position])->all() ?? [];
+        $saved = $ranking?->songs->map(fn ($song) => [...$song->only('title', 'artist', 'cover', 'review'), 'was' => $song->position])->all() ?? [];
         $source = (array) $request->old('songs', $saved);
 
         return array_map(function (int $index) use ($source) {
             $row = (array) ($source[$index] ?? []);
 
-            return collect(['title', 'artist', 'review', 'was'])
+            return collect(['title', 'artist', 'cover', 'review', 'was'])
                 ->mapWithKeys(fn ($field) => [$field => is_scalar($row[$field] ?? null) ? (string) $row[$field] : ''])
                 ->all();
         }, range(0, Ranking::SIZE - 1));

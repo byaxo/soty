@@ -1,5 +1,5 @@
 <x-layout title="Tu cuenta">
-    <div class="wrap page">
+    <div class="sheet sheet--read">
         <div class="page-head"><h1>Tu cuenta</h1><p>{{ $user->email }}</p></div>
         @if (session('status') === 'password-updated')<p class="page-head" role="status"><strong>Contraseña cambiada. Hemos cerrado tus otras sesiones.</strong></p>@endif
         <div class="sections">

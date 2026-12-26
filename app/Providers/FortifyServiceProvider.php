@@ -55,5 +55,8 @@ class FortifyServiceProvider extends ServiceProvider
         RateLimiter::for('rankings', fn (Request $request) => $request->isMethodSafe()
             ? Limit::none()
             : Limit::perMinute(30)->by('rankings|'.$request->user()->getKey()));
+
+        RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by('search|'.$request->user()->getKey()));
+        RateLimiter::for('covers', fn (Request $request) => Limit::perMinute(300)->by('covers|'.$request->user()->getKey()));
     }
 }

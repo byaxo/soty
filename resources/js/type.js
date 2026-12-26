@@ -1,18 +1,25 @@
 // El título es la portada: llena su espacio de borde a borde y cada letra tiene su
-// propia anchura, como una onda. Color y onda salen siempre del título y el artista.
+// propia anchura, como una onda. El degradado y la onda salen siempre del
+// título y el artista.
 
+import { artOf, tonesFor } from './art.js';
 import latin from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url';
 import latinExt from '@fontsource-variable/anybody/files/anybody-latin-ext-standard-normal.woff2?url';
 
+// Todos los tonos dan al menos 4,5:1 con blanco: encima siempre va texto blanco.
 const PALETTES = [
-    { bg: '#c7b5ff', ink: '#2a0a73' }, // lila
-    { bg: '#c91526', ink: '#ffe3ee' }, // rojo
-    { bg: '#00432d', ink: '#a9f0c4' }, // bosque
-    { bg: '#8fd2ff', ink: '#0b1c86' }, // cielo
-    { bg: '#ffbf1f', ink: '#7a1400' }, // ámbar
-    { bg: '#ff6db3', ink: '#3f0026' }, // fucsia
+    ['#2400a9', '#6a0a8c', '#d3182a'], // noche
+    ['#003f5c', '#00695a', '#4a7a00'], // selva
+    ['#6b0f2e', '#c2330a', '#a85a00'], // brasa
+    ['#0a1a6b', '#0057c2', '#007a99'], // océano
+    ['#4a0080', '#b0109a', '#e01a5a'], // fucsia
+    ['#1b1464', '#5b3fd6', '#a53fc8'], // violeta
 ];
-const EMPTY = { bg: '#ededed', ink: '#666666' };
+const INK = '#ffffff';
+const EMPTY = { stops: ['#e9e9ee', '#e4e4ea', '#dedee6'], angle: 1.2, ink: '#56565f', plain: true };
+
+/** El degradado de soty, para cuando todavía no hay canción. */
+export const BRAND = { stops: PALETTES[0], angle: 2, ink: INK, phase: 1.2, pitch: 1.1 };
 
 const STEPS = Array.from({ length: 11 }, (_, i) => 50 + i * 10);
 const EM = 100;
@@ -56,18 +63,28 @@ export function assignStyles(songs) {
     const taken = new Set();
     const styles = new Map();
 
-    [...new Set(songs.map(keyOf))].sort().forEach((key) => {
+    const tones = new Map(songs.map((song) => [keyOf(song), tonesFor(song)]));
+    [...tones.keys()].sort().forEach((key) => {
         const seed = hash(key);
+        // Con portada, los colores son los suyos.
+        if (tones.get(key)) return styles.set(key, { stops: tones.get(key), ink: INK, ...waveOf(seed) });
         let index = seed % PALETTES.length;
         for (let i = 0; i < PALETTES.length && taken.has(index); i++) index = (index + 1) % PALETTES.length;
         taken.add(index);
-        styles.set(key, { ...PALETTES[index], ...waveOf(seed) });
+        styles.set(key, { stops: PALETTES[index], ink: INK, ...waveOf(seed) });
     });
 
     return songs.map((song) => styles.get(keyOf(song)));
 }
 
-const waveOf = (seed) => ({ phase: ((seed >>> 4) % 628) / 100, pitch: 0.55 + ((seed >>> 12) % 100) / 110 });
+/** Fondo para un grupo: el de la portada de la primera o, si no tiene, una paleta que nadie use. */
+export function spareStyle(songs) {
+    if (tonesFor(songs[0])) return assignStyles(songs)[0];
+    const used = assignStyles(songs).map((style) => style.stops);
+    return { ...BRAND, stops: PALETTES.find((stops) => !used.includes(stops)) ?? PALETTES[0] };
+}
+
+const waveOf = (seed) => ({ angle: 0.9 + ((seed >>> 20) % 135) / 100, phase: ((seed >>> 4) % 628) / 100, pitch: 0.55 + ((seed >>> 12) % 100) / 110 });
 
 // --- Medidas ----------------------------------------------------------------
 
@@ -258,39 +275,98 @@ export function bodyBlock(ctx, text, x, y, { maxWidth, maxHeight, max, min, weig
 
 // --- Piezas -----------------------------------------------------------------
 
-export function paintCover(ctx, side, song, style) {
-    const pad = side * 0.075;
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(0, 0, side, side);
-    fillBlock(ctx, song.title, { x: pad, y: pad, w: side - 2 * pad, h: side - 2 * pad, ...style });
+let grain;
+
+function grainTile() {
+    if (grain) return grain;
+    grain = document.createElement('canvas');
+    grain.width = grain.height = 256;
+    const ctx = grain.getContext('2d');
+    const image = ctx.createImageData(256, 256);
+    for (let i = 0; i < image.data.length; i += 4) {
+        image.data.fill(Math.random() * 255, i, i + 3);
+        image.data[i + 3] = 255;
+    }
+    ctx.putImageData(image, 0, 0);
+    return grain;
+}
+
+/** Degradado con grano: tres tonos en diagonal y dos focos que rompen la recta. */
+export function paintGradient(ctx, { x, y, w, h }, { stops, angle, plain }) {
+    const reach = Math.hypot(w, h) / 2;
+    const [cx, cy] = [x + w / 2, y + h / 2];
+    const [dx, dy] = [Math.cos(angle) * reach, Math.sin(angle) * reach];
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    const line = ctx.createLinearGradient(cx - dx, cy - dy, cx + dx, cy + dy);
+    [0.12, 0.5, 0.85].forEach((at, i) => line.addColorStop(at, stops[i]));
+    ctx.fillStyle = line;
+    ctx.fillRect(x, y, w, h);
+    if (!plain) {
+        for (const [color, px, py, size] of [[stops[0], cx - dy * 0.75, cy + dx * 0.55, 1.05], [stops[2], cx + dy * 0.6 + dx * 0.35, cy - dx * 0.6 + dy * 0.6, 0.75]]) {
+            const spot = ctx.createRadialGradient(px, py, 0, px, py, reach * size);
+            spot.addColorStop(0, color);
+            spot.addColorStop(1, `${color}00`);
+            ctx.fillStyle = spot;
+            ctx.fillRect(x, y, w, h);
+        }
+        ctx.globalCompositeOperation = 'soft-light';
+        ctx.globalAlpha = 0.3;
+        ctx.fillStyle = ctx.createPattern(grainTile(), 'repeat');
+        ctx.fillRect(x, y, w, h);
+    }
+    ctx.restore();
+}
+
+/** Portada en (x, y): la real si está cargada y, si no, el título llenando el cuadrado. */
+export function paintCover(ctx, side, song, style, x = 0, y = 0) {
+    const art = artOf(song);
+    if (art) return ctx.drawImage(art, x, y, side, side);
+    const pad = side * 0.09;
+    paintGradient(ctx, { x, y, w: side, h: side }, style);
+    fillBlock(ctx, song.title, { x: x + pad, y: y + pad, w: side - 2 * pad, h: side - 2 * pad, ...style });
 }
 
 /** Franja de un puesto: número y artista en una línea, y el título llenando el resto. */
-export function paintBand(ctx, { x = 0, y, w, h, pad, size, position, song, style = EMPTY, inset = 0, outset = 0 }) {
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(x, y, w, h + 1);
+export function paintBand(ctx, { x = 0, y, w, h, pad, size, position, song, style = EMPTY, foot = 0 }) {
+    paintGradient(ctx, { x, y, w, h: h + 1 }, style);
     ctx.fillStyle = style.ink;
     ctx.textAlign = 'left';
-    const line = y + inset + pad * 0.62 + size * 0.75;
-    bodyText(ctx, String(position), x + pad, line, { size, maxWidth: size * 2 });
+    const line = y + pad * 0.62 + size * 0.75;
+    bodyText(ctx, String(position), x + pad, line, { size, weight: 600, maxWidth: size * 2 });
     if (!song) return;
-    bodyText(ctx, song.artist, x + pad + size * 1.15, line, { size, maxWidth: w - 2 * pad - size * 1.15 });
+    bodyText(ctx, song.artist, x + pad + size * 1.15, line, { size, weight: 600, maxWidth: w - 2 * pad - size * 1.15 });
     const top = line + size * 0.5;
-    fillBlock(ctx, song.title, { x: x + pad, y: top, w: w - 2 * pad, h: y + h - outset - pad * 0.62 - top, ...style });
+    fillBlock(ctx, song.title, { x: x + pad, y: top, w: w - 2 * pad, h: y + h - foot - pad * 0.72 - top, ...style });
 }
 
+/** Cartel del panel: cinco piezas apiladas, la primera más alta. */
 export function paintPoster(ctx, w, h, songs) {
     const styles = assignStyles(songs.filter(Boolean));
-    const first = h * 0.34;
-    const rest = (h - first) / 4;
+    const gap = w * 0.014;
+    const radius = w * 0.035;
+    const first = h * 0.33;
+    const rest = (h - first - 4 * gap) / 4;
     let next = 0;
     let y = 0;
+    ctx.clearRect(0, 0, w, h);
     for (let i = 0; i < 5; i++) {
         const height = i === 0 ? first : rest;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(0, y, w, height, radius);
+        ctx.clip();
+        const art = songs[i] && artOf(songs[i]);
+        if (art) ctx.drawImage(art, 0, y, height, height);
+        const x = art ? height : 0;
         paintBand(ctx, {
-            y, w, h: height, pad: w * 0.045, size: w * 0.034, position: i + 1,
+            x, y, w: w - x, h: height, pad: w * 0.045, size: w * 0.034, position: i + 1,
             song: songs[i], style: songs[i] ? styles[next++] : EMPTY,
         });
-        y += height;
+        ctx.restore();
+        y += height + gap;
     }
 }
