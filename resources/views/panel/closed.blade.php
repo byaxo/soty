@@ -19,6 +19,7 @@
                     </li>
                 @endforeach
             </ol>
+            <x-credit :songs="$ranking->songs" />
         @endif
         <p class="actions">
             @if ($ranking?->isComplete())<a class="button" href="{{ route('rankings.stories', $period->key()) }}">Ver historias</a>@endif

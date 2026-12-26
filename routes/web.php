@@ -21,7 +21,7 @@ Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::
 Route::middleware('auth')->controller(CatalogController::class)->group(function () {
     Route::get('/canciones', 'search')->middleware('throttle:search')->name('songs.search');
     Route::get('/portadas/{cover}/{size}', 'cover')->middleware('throttle:covers')
-        ->where(['cover' => '[0-9a-f]{32}', 'size' => '250|500|1000'])->name('covers.show');
+        ->where(['cover' => '[0-9A-Za-z]{22}|[0-9a-f]{32}', 'size' => '250|500|1000'])->name('covers.show');
 });
 
 Route::middleware(['auth', 'throttle:account'])->controller(AccountController::class)->group(function () {

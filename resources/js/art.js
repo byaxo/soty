@@ -6,6 +6,9 @@ const LARGE = 1000;
 const loaded = new Map();
 const pending = new Map();
 
+/** Spotify identifica con 22 caracteres; Deezer, con 32. */
+export const spotifyUrl = ({ cover }) => (cover?.length === 22 ? `https://open.spotify.com/track/${cover}` : null);
+
 const url = (cover, size) => `/portadas/${cover}/${size}`;
 
 function load(cover, size) {

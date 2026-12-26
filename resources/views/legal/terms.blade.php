@@ -1,3 +1,4 @@
+@php $source = app(App\Support\Catalog\Catalog::class)->name(); @endphp
 @php $legal = config('soty.legal'); @endphp
 <x-layout title="Términos y condiciones" description="Condiciones de uso de soty y tratamiento de tus datos.">
     <article class="sheet sheet--read">
@@ -21,7 +22,7 @@
             <h2>Lo que escribes es tuyo</h2>
             <p>Tus reseñas, dedicatorias e imágenes te pertenecen. Solo las usamos para mostrártelas a ti. Si compartes una historia en Instagram, allí se aplican las condiciones de Instagram. soty no tiene relación con Instagram ni con Meta.</p>
             <p>Los títulos, los nombres de artistas y las portadas pertenecen a sus titulares y solo sirven para identificar las canciones. soty no reproduce ni distribuye música.</p>
-            <p>El buscador y las portadas vienen de <a href="https://www.deezer.com" rel="noreferrer">Deezer</a>, con quien soty no tiene ninguna otra relación. Si publicas una historia con una portada, lo haces bajo tu responsabilidad.</p>
+            <p>El buscador y las portadas vienen de <a href="https://www.{{ Str::lower($source) }}.com" rel="noreferrer">{{ $source }}</a>, con quien soty no tiene ninguna otra relación. Si publicas una historia con una portada, lo haces bajo tu responsabilidad.</p>
 
             <h2>Uso correcto</h2>
             <p>No intentes entrar en cuentas ajenas, saturar el servicio, automatizar registros ni usarlo para algo ilegal. Podemos cerrar las cuentas que lo hagan.</p>
@@ -34,7 +35,7 @@
                         <tr><td>Nombre, correo y zona horaria</td><td>Tu cuenta, tu firma en las historias y las fechas del ranking mensual</td><td>Hasta que borres la cuenta</td></tr>
                         <tr><td>Huella de la contraseña y clave del segundo paso</td><td>Comprobar que eres tú</td><td>Hasta que borres la cuenta</td></tr>
                         <tr><td>Rankings, reseñas y dedicatorias</td><td>Mostrártelos y crear tus historias</td><td>Hasta que borres la cuenta</td></tr>
-                        <tr><td>Lo que escribes en el buscador</td><td>Encontrar la canción en Deezer, sin decirle quién la busca</td><td>Un día, sin relacionarlo contigo</td></tr>
+                        <tr><td>Lo que escribes en el buscador</td><td>Encontrar la canción en {{ $source }}, sin decirle quién la busca</td><td>Un día, sin relacionarlo contigo</td></tr>
                         <tr><td>IP y navegador de cada sesión</td><td>Mantener y proteger la sesión</td><td>Hasta que salgas o poco después de que caduque</td></tr>
                     </tbody>
                 </table>

@@ -1,20 +1,22 @@
 <?php
 
-namespace App\Support;
+namespace App\Support\Catalog;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 /**
- * Búsqueda de canciones y portadas en Deezer. Todo pasa por aquí: el navegador nunca
- * habla con Deezer, y a Deezer solo le llega lo buscado, sin datos de quién busca.
+ * Búsqueda de canciones y portadas. Todo pasa por aquí: el navegador nunca habla con el
+ * servicio de música, y a este solo le llega lo buscado, sin datos de quién busca.
+ *
+ * Se usa un único servicio cada vez: Spotify no permite mezclar su contenido con otros.
  */
 class Catalog
 {
-    public const COVER = '/^[0-9a-f]{32}$/';
+    /** Identificador de Spotify (22) o de Deezer (32). */
+    public const COVER = '/^(?:[0-9A-Za-z]{22}|[0-9a-f]{32})$/D';
 
     public const COVER_SIZES = [250, 500, 1000];
 
@@ -25,40 +27,40 @@ class Catalog
 
     private const MAX_COVER_BYTES = 2_000_000;
 
+    public function __construct(private Source $source) {}
+
+    public function name(): string
+    {
+        return $this->source->name();
+    }
+
     /**
      * @return list<array{title: string, artist: string, album: string, cover: ?string}>|null null si el catálogo no responde
      */
     public function search(string $query): ?array
     {
-        $key = 'catalog:'.hash('sha256', Str::lower(Str::squish($query)));
+        $key = 'catalog:'.$this->name().':'.hash('sha256', Str::lower(Str::squish($query)));
 
         if (is_array($cached = Cache::get($key))) {
             return $cached;
         }
 
-        // Deezer admite 50 peticiones cada 5 segundos para toda la web.
-        if (! RateLimiter::attempt('deezer', 40, fn () => true, 5)) {
-            return null;
-        }
-
         try {
-            $tracks = Http::timeout(4)->connectTimeout(2)->acceptJson()
-                ->get('https://api.deezer.com/search', ['q' => $query, 'limit' => 25])->json('data');
+            $tracks = $this->source->tracks($query);
         } catch (ConnectionException) {
             return null;
         }
 
-        // Si se agota el cupo, Deezer responde 200 con un "error" y sin "data".
-        if (! is_array($tracks)) {
+        if ($tracks === null) {
             return null;
         }
 
         $songs = collect($tracks)
-            ->map(fn ($track) => [
-                'title' => $this->text(data_get($track, 'title')),
-                'artist' => $this->text(data_get($track, 'artist.name')),
-                'album' => $this->text(data_get($track, 'album.title')),
-                'cover' => $this->cover(data_get($track, 'album.md5_image') ?: data_get($track, 'md5_image')),
+            ->map(fn (array $track) => [
+                'title' => $this->text($track['title']),
+                'artist' => $this->text($track['artist']),
+                'album' => $this->text($track['album']),
+                'cover' => is_string($track['cover']) && $this->source->owns($track['cover']) ? $track['cover'] : null,
             ])
             ->filter(fn (array $song) => $song['title'] !== '' && $song['artist'] !== '')
             ->unique(fn (array $song) => Str::lower($song['title'].'|'.$song['artist']))
@@ -71,23 +73,23 @@ class Catalog
     }
 
     /**
-     * Descarga una portada sin guardarla. La dirección la construimos aquí a partir de un
-     * identificador validado: nadie puede hacer que el servidor visite otra web.
+     * Descarga una portada sin guardarla. La dirección sale de un identificador validado y
+     * de un servidor conocido: nadie puede hacer que el nuestro visite otra web.
      */
     public function coverImage(string $cover, int $size): ?string
     {
-        if (! preg_match(self::COVER, $cover) || ! in_array($size, self::COVER_SIZES, true)) {
+        if (! $this->source->owns($cover) || ! in_array($size, self::COVER_SIZES, true)) {
             return null;
         }
 
         try {
-            $response = Http::timeout(6)->connectTimeout(2)->withoutRedirecting()
-                ->get("https://cdn-images.dzcdn.net/images/cover/$cover/{$size}x$size-000000-80-0-0.jpg");
+            $url = $this->source->imageUrl($cover, $size);
+            $response = $url === null ? null : Http::timeout(6)->connectTimeout(2)->withoutRedirecting()->get($url);
         } catch (ConnectionException) {
             return null;
         }
 
-        $image = $response->ok() ? $response->body() : '';
+        $image = $response?->ok() ? $response->body() : '';
 
         return str_starts_with($image, "\xFF\xD8\xFF") && strlen($image) <= self::MAX_COVER_BYTES ? $image : null;
     }
@@ -95,10 +97,5 @@ class Catalog
     private function text(mixed $value): string
     {
         return is_string($value) ? mb_substr(Str::squish($value), 0, 120) : '';
-    }
-
-    private function cover(mixed $value): ?string
-    {
-        return is_string($value) && preg_match(self::COVER, $value) ? $value : null;
     }
 }

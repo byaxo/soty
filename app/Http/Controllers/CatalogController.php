@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Support\Catalog;
+use App\Support\Catalog\Catalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;

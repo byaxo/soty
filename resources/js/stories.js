@@ -1,6 +1,6 @@
-import { artOf, loadArt } from './art.js';
+import { artOf, loadArt, spotifyUrl } from './art.js';
 import { paintGlass } from './glass.js';
-import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintBand, paintCover, paintGradient, spareStyle } from './type.js';
+import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintArt, paintBand, paintCover, paintGradient, spareStyle } from './type.js';
 
 const W = 1080;
 const H = 1920;
@@ -10,11 +10,21 @@ const M = 72;
 const TOP = 250;
 const BOTTOM = 1720;
 
-function frame(ctx, style, heading, name) {
+// En una pantalla de 360 puntos, los 4 px de esquina que pide Spotify.
+const CORNER = 12;
+
+const logo = new Image();
+const loadLogo = () => {
+    logo.src ||= '/spotify-white.svg';
+    return logo.decode().catch(() => {});
+};
+
+function frame(ctx, style, heading, name, credit) {
     paintGradient(ctx, { x: 0, y: 0, w: W, h: H }, style);
     ctx.fillStyle = style.ink;
     ctx.textAlign = 'left';
-    bodyText(ctx, heading, M, TOP + 58, { size: 66, weight: 600, maxWidth: W - 2 * M });
+    bodyText(ctx, heading, M, TOP + 58, { size: 66, weight: 600, maxWidth: W - 2 * M - (credit ? 290 : 0) });
+    if (credit) ctx.drawImage(logo, W - M - 230, TOP + 4, 230, 63);
     fillBlock(ctx, 'soty', { x: M, y: BOTTOM - 46, w: 170, h: 62, ink: style.ink, phase: 5.2, pitch: 1.9, upper: false });
     ctx.textAlign = 'right';
     ctx.fillStyle = style.ink;
@@ -35,11 +45,12 @@ function rounded(ctx, x, y, w, h, radius, draw) {
 /** La número 1 en grande y las otras cuatro en una placa de vidrio que la pisa. */
 function topFive(ctx, { songs, period, name }) {
     const styles = assignStyles(songs);
-    frame(ctx, spareStyle(songs), `Mi top 5 de ${period.short}`, name);
+    const art = artOf(songs[0]);
+    frame(ctx, spareStyle(songs), `Mi top 5 de ${period.short}`, name, songs.some(spotifyUrl));
 
-    const cover = { x: M, y: TOP + 112, w: W - 2 * M, h: 590 };
-    if (artOf(songs[0])) {
-        rounded(ctx, cover.x, cover.y, cover.h, cover.h, 48, () => paintCover(ctx, cover.h, songs[0], styles[0], cover.x, cover.y));
+    const cover = { x: M, y: TOP + 112, w: W - 2 * M, h: art ? 560 : 590 };
+    if (art) {
+        paintArt(ctx, art, cover.x, cover.y, cover.h, CORNER);
         const x = cover.x + cover.h + 40;
         const maxWidth = W - M - x;
         ctx.fillStyle = '#fff';
@@ -50,16 +61,17 @@ function topFive(ctx, { songs, period, name }) {
         paintBand(ctx, { ...cover, pad: 52, size: 42, position: 1, song: songs[0], style: styles[0], foot: 40 });
     });
 
-    const slab = { x: 40, y: cover.y + cover.h - 46, w: W - 80, h: 712, radius: 68 };
+    // Sobre las letras el vidrio pisa; sobre una portada real, no.
+    const slab = { x: 40, y: cover.y + cover.h + (art ? 32 : -46), w: W - 80, radius: 68 };
+    slab.h = BOTTOM - 102 - slab.y;
     paintGlass(ctx, slab);
     const row = (slab.h - 56) / 4;
-    const side = 132;
+    const side = Math.min(132, row - 24);
     songs.slice(1).forEach((song, i) => {
         const y = slab.y + 28 + i * row;
         const [cx, cy] = [slab.x + 118, y + (row - side) / 2];
-        rounded(ctx, cx, cy, side, side, 30, () => {
-            paintCover(ctx, side, song, styles[i + 1], cx, cy);
-        });
+        if (artOf(song)) paintArt(ctx, artOf(song), cx, cy, side, CORNER);
+        else rounded(ctx, cx, cy, side, side, 30, () => paintCover(ctx, side, song, styles[i + 1], cx, cy));
         ctx.fillStyle = '#000';
         const text = cx + side + 34;
         const maxWidth = slab.x + slab.w - 40 - text;
@@ -69,7 +81,7 @@ function topFive(ctx, { songs, period, name }) {
     });
 }
 
-/** La portada (o el título a toda página, si no la hay) y una placa de vidrio que la pisa. */
+/** La portada (o el título a toda página, si no la hay) y una placa de vidrio. */
 function winner(ctx, { songs, period, name, winner: position, dedication }) {
     const style = assignStyles(songs)[position - 1];
     const song = songs[position - 1];
@@ -78,12 +90,12 @@ function winner(ctx, { songs, period, name, winner: position, dedication }) {
     const slab = { x: 40, w: W - 80, radius: 68 };
     const pad = 56;
     const maxWidth = slab.w - 2 * pad;
-    frame(ctx, style, `Mi canción de ${period.short}`, name);
+    frame(ctx, style, `Mi canción de ${period.short}`, name, spotifyUrl(song));
 
     if (art) {
-        const side = W - 2 * M;
-        rounded(ctx, M, top, side, side, 56, () => ctx.drawImage(art, M, top, side, side));
-        slab.y = top + side - (dedication ? 130 : 60);
+        const side = dedication ? 800 : W - 2 * M;
+        paintArt(ctx, art, (W - side) / 2, top, side, CORNER);
+        slab.y = top + side + 32;
     } else {
         slab.y = BOTTOM - 104 - (dedication ? 420 : 190);
         fillBlock(ctx, song.title, { x: M, y: top, w: W - 2 * M, h: slab.y + 12 - top, ...style });
@@ -105,6 +117,7 @@ export async function paintStory(canvas, data) {
     await Promise.all([
         loadFonts(data.songs.map((song) => song.title + song.artist).join('') + data.name + (data.dedication ?? '')),
         loadArt(data.songs, true),
+        data.songs.some(spotifyUrl) && loadLogo(),
     ]);
     (canvas.dataset.story === 'winner' ? winner : topFive)(canvas.getContext('2d'), data);
 }

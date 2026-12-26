@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('songs', function (Blueprint $table) {
-            // Identificador de la portada en Deezer. La imagen no se guarda.
+            // Identificador en Spotify (la canción) o en Deezer (la portada). La imagen no se guarda.
             $table->string('cover', 32)->nullable()->after('artist');
         });
     }

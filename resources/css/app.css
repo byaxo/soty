@@ -199,14 +199,24 @@ textarea.input { min-height: 5rem; resize: vertical; line-height: 1.45; }
 .results ul { max-height: 21rem; overflow-y: auto; border-radius: 1.1rem; }
 .results li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); align-items: center; gap: 0.85rem; padding: 0.45rem; border-radius: 1.1rem; cursor: pointer; }
 .results li:hover, .results [aria-selected='true'] { background: rgb(0 0 0 / 0.08); }
-.results img { width: 3rem; height: 3rem; border-radius: 0.7rem; object-fit: cover; background: var(--fill); }
+.results img { width: 3rem; height: 3rem; border-radius: 4px; object-fit: contain; background: var(--fill); }
 .results strong, .results small { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.3; }
 .results strong { font-weight: 600; }
+.results p img { display: inline; width: auto; height: 21px; border-radius: 0; background: none; vertical-align: -5px; }
 .results p { padding: 0.5rem 0.6rem 0.3rem; font-size: 0.9rem; color: var(--soft); }
 
 /* Portadas, carteles e historias: lienzos que pintan type.js y stories.js */
 
 .cover { width: 100%; aspect-ratio: 1; border-radius: 16%/16%; background: var(--fill); }
+/* Portada real: Spotify pide esquinas de 4 px en pantallas pequeñas y 8 px en grandes. */
+.cover[data-art]:not([data-art='']) { border-radius: 8px; }
+.credit { display: flex; align-items: flex-start; gap: 1rem; font-size: 0.95rem; }
+.credit img { flex: none; }
+.credit p { line-height: 1.6; }
+.listen { display: inline-flex; align-items: center; gap: 0.45rem; justify-self: start; padding-block: 0.5rem; font-size: 0.95rem; }
+.listen[hidden] { display: none; }
+.story-pair + .credit { margin-top: 2.5rem; }
+.archive .credit { grid-column: 1 / -1; }
 .poster { width: 100%; aspect-ratio: 4 / 5; border-radius: 1.25rem; }
 .story { width: 100%; aspect-ratio: 9 / 16; border-radius: 1.5rem; background: var(--fill); }
 
@@ -362,6 +372,7 @@ body:has(> .errorpage) { background: linear-gradient(120deg, #2400a9 15%, #6a0a8
     .savebar { padding-right: 0.45rem; }
     .codes { columns: 1; }
     .results { width: 100%; }
+    .cover[data-art]:not([data-art='']) { border-radius: 4px; }
 }
 
 @media (max-width: 34rem) {

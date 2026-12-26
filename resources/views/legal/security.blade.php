@@ -1,3 +1,4 @@
+@php $source = app(App\Support\Catalog\Catalog::class)->name(); @endphp
 <x-layout title="Seguridad" description="Cómo guarda soty tu contraseña y tus sesiones, y qué medidas protegen tu cuenta.">
     <article class="sheet sheet--read">
         <div class="prose">
@@ -32,7 +33,7 @@
             <p>Tus rankings solo se ven con tu cuenta. Las historias se dibujan en tu navegador: la imagen no pasa por nuestro servidor y solo se comparte si tú lo haces.</p>
 
             <h2>Cuando buscas una canción</h2>
-            <p>El buscador y las portadas son de Deezer, pero tu navegador no habla con ellos: pregunta nuestro servidor. A Deezer solo le llega el texto que buscas y la portada que pides, sin tu nombre, tu correo ni tu IP. Guardamos qué portada elegiste, no la imagen.</p>
+            <p>El buscador y las portadas son de {{ $source }}, pero tu navegador no habla con ellos: pregunta nuestro servidor. A {{ $source }} solo le llega el texto que buscas y la portada que pides, sin tu nombre, tu correo ni tu IP. Guardamos qué canción elegiste, no su portada. No te pedimos que vincules ninguna cuenta de música.</p>
 
             <h2>La propia web</h2>
             <ul>

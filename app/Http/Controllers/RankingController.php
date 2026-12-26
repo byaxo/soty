@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\UpdateSongsRequest;
 use App\Models\Ranking;
+use App\Support\Catalog\Catalog;
 use App\Support\Period;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class RankingController extends Controller
         ]);
     }
 
-    public function edit(Request $request, Period $period): View
+    public function edit(Request $request, Catalog $catalog, Period $period): View
     {
         $ranking = $this->find($request, $period);
 
@@ -40,6 +41,7 @@ class RankingController extends Controller
             'period' => $period,
             'ranking' => $ranking,
             'rows' => $this->rows($request, $ranking),
+            'source' => $catalog->name(),
         ]);
     }
 

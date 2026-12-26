@@ -330,9 +330,19 @@ export function paintCover(ctx, side, song, style, x = 0, y = 0) {
     fillBlock(ctx, song.title, { x: x + pad, y: y + pad, w: side - 2 * pad, h: side - 2 * pad, ...style });
 }
 
+/** Una portada real: entera, sin nada encima y con las esquinas apenas redondeadas, como pide Spotify. */
+export function paintArt(ctx, art, x, y, side, radius) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, side, side, radius);
+    ctx.clip();
+    ctx.drawImage(art, x, y, side, side);
+    ctx.restore();
+}
+
 /** Franja de un puesto: número y artista en una línea, y el título llenando el resto. */
-export function paintBand(ctx, { x = 0, y, w, h, pad, size, position, song, style = EMPTY, foot = 0 }) {
-    paintGradient(ctx, { x, y, w, h: h + 1 }, style);
+export function paintBand(ctx, { x = 0, y, w, h, pad, size, position, song, style = EMPTY, foot = 0, bare = false }) {
+    if (!bare) paintGradient(ctx, { x, y, w, h: h + 1 }, style);
     ctx.fillStyle = style.ink;
     ctx.textAlign = 'left';
     const line = y + pad * 0.62 + size * 0.75;
@@ -360,12 +370,13 @@ export function paintPoster(ctx, w, h, songs) {
         ctx.roundRect(0, y, w, height, radius);
         ctx.clip();
         const art = songs[i] && artOf(songs[i]);
-        if (art) ctx.drawImage(art, 0, y, height, height);
-        const x = art ? height : 0;
-        paintBand(ctx, {
-            x, y, w: w - x, h: height, pad: w * 0.045, size: w * 0.034, position: i + 1,
-            song: songs[i], style: songs[i] ? styles[next++] : EMPTY,
-        });
+        const style = songs[i] ? styles[next++] : EMPTY;
+        const inset = w * 0.022;
+        const side = height - 2 * inset;
+        const x = art ? inset + side : 0;
+        if (art) paintGradient(ctx, { x: 0, y, w, h: height + 1 }, style);
+        paintBand(ctx, { x, y, w: w - x, h: height, pad: w * 0.045, size: w * 0.034, position: i + 1, song: songs[i], style, bare: Boolean(art) });
+        if (art) paintArt(ctx, art, inset, y + inset, side, w * 0.011);
         ctx.restore();
         y += height + gap;
     }

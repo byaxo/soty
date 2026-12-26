@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Catalog\Spotify;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 
@@ -21,5 +22,10 @@ class Song extends Model
     public function card(): array
     {
         return $this->only('title', 'artist', 'cover');
+    }
+
+    public function spotifyUrl(): ?string
+    {
+        return Spotify::link($this->cover);
     }
 }

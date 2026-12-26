@@ -41,5 +41,6 @@
                 @endif
             </figure>
         </div>
+        <x-credit :songs="$ranking->songs" />
     </div>
 </x-layout>

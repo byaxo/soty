@@ -3,7 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Ranking;
-use App\Support\Catalog;
+use App\Support\Catalog\Catalog;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdateSongsRequest extends FormRequest

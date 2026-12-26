@@ -15,13 +15,30 @@ Abre <https://localhost>. El certificado local es autofirmado, así que el naveg
 
 Para probar el ranking mensual cualquier día, pon `SOTY_MONTHLY_ALWAYS_OPEN=true` en `.env` y repite `docker compose up -d`.
 
+### Conectar Spotify
+
+Sin claves, el buscador usa Deezer. Para usar el catálogo y las portadas de Spotify:
+
+1. Entra en <https://developer.spotify.com/dashboard> con una cuenta **Premium** y crea una app. Marca «Web API»; como «Redirect URI» vale `https://localhost`, porque no se usa.
+2. Copia el *Client ID* en `SPOTIFY_CLIENT_ID`, dentro de `.env`.
+3. Ejecuta `./docker/setup.sh` si no existe `docker/secrets/spotify_client_secret`, y pega dentro el *Client secret*.
+4. Repite `docker compose up -d --force-recreate app`.
+
+Nadie tiene que vincular su cuenta de Spotify para buscar. Si algo falla, el motivo sale en `docker compose logs app`.
+
+Lo que piden sus [condiciones](https://developer.spotify.com/terms), su [política](https://developer.spotify.com/policy) y su [guía de diseño](https://developer.spotify.com/documentation/design), y ya está hecho: las portadas se ven enteras, sin nada encima, con el logo de Spotify y un enlace a cada canción; no se guardan imágenes; y su catálogo no se mezcla con el de Deezer. Lo que queda de tu parte:
+
+- Una app nueva está en el nivel *Personal*, pensado para pruebas (hasta 5 usuarios). Para abrir la web al público hay que pedir el nivel *Business*, que exige una empresa registrada y su aprobación.
+- No se puede cobrar por funciones que dependan de Spotify, ni usar «Wrapped» en el nombre.
+- Una imagen no puede llevar un enlace. Al publicar la historia, añade el *sticker* de enlace a la canción.
+
 ### Publicarlo en un servidor
 
 1. Apunta el dominio al servidor y abre los puertos 80 y 443.
 2. En `.env`: `DOMAIN=tudominio.com` y `BIND=0.0.0.0`. Caddy obtiene y renueva el certificado solo.
 3. Configura el correo (`MAIL_*` en `.env` y la contraseña en `docker/secrets/mail_password`). Sin él, nadie puede recuperar su contraseña.
 4. Rellena `SOTY_LEGAL_OWNER` y `SOTY_LEGAL_CONTACT`, y pide a un profesional que revise los términos. El texto incluido es un punto de partida.
-5. Revisa las [condiciones de la API de Deezer](https://developers.deezer.com/termsofuse) para tu caso, sobre todo si la web va a dar ingresos. Las portadas pertenecen a sus titulares.
+5. Revisa las condiciones de Spotify (arriba) o de la [API de Deezer](https://developers.deezer.com/termsofuse) para tu caso, sobre todo si la web va a dar ingresos. Las portadas pertenecen a sus titulares.
 6. Guarda copia de `docker/secrets/app_key` **fuera del servidor**. Sin esa clave no se pueden leer las reseñas, las dedicatorias ni los segundos pasos.
 
 Copia de seguridad de la base de datos:
@@ -58,7 +75,7 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 | Sesiones | En base de datos y cifradas; cookie `__Host-` con `Secure`, `HttpOnly` y `SameSite=Lax`; cambiar la contraseña cierra las demás |
 | Datos | Reseñas y dedicatorias cifradas con AES-256; cada consulta parte de la persona autenticada |
 | Navegador | CSP sin `unsafe-inline` ni terceros, `frame-ancestors 'none'`, HSTS, `nosniff` |
-| Buscador | El servidor consulta Deezer; solo acepta identificadores validados, comprueba que cada portada sea un JPEG y no la guarda |
+| Buscador | El servidor consulta Spotify o Deezer; solo acepta identificadores validados, comprueba que cada portada sea un JPEG y no la guarda |
 | Contenedores | Sin root, sistema de ficheros de solo lectura, sin *capabilities*, `no-new-privileges`, límites de memoria y procesos |
 | Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
 | Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
@@ -70,5 +87,5 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 - `resources/js/type.js`: las letras que llenan portadas, carteles e historias, y los colores de cada canción.
 - `resources/js/art.js`: carga las portadas y saca de ellas los colores del fondo.
 - `resources/js/glass.js` y `lens.js`: el vidrio de las historias (WebGL) y el de la web (CSS, con refracción solo en Chromium).
-- `resources/js/search.js` y `app/Support/Catalog.php`: el buscador de canciones, que consulta Deezer desde el servidor.
+- `resources/js/search.js` y `app/Support/Catalog/`: el buscador de canciones. `Spotify.php` y `Deezer.php` son los dos catálogos posibles.
 - `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).

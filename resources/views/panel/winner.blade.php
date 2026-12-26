@@ -23,6 +23,7 @@
                     </label>
                 @endforeach
             </fieldset>
+            <x-credit :songs="$ranking->songs" />
             @error('winner_position')<p class="error">{{ $message }}</p>@enderror
             <div class="field page-head">
                 <label for="dedication">Dedícale una frase</label>

@@ -59,10 +59,12 @@ services:
       MAIL_USERNAME: ${MAIL_USERNAME:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hola@example.com}
       MAIL_FROM_NAME: soty
+      SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
+      SPOTIFY_MARKET: ${SPOTIFY_MARKET:-ES}
       SOTY_LEGAL_OWNER: ${SOTY_LEGAL_OWNER:-}
       SOTY_LEGAL_CONTACT: ${SOTY_LEGAL_CONTACT:-}
       SOTY_MONTHLY_ALWAYS_OPEN: ${SOTY_MONTHLY_ALWAYS_OPEN:-false}
-    secrets: [app_key, db_password, mail_password]
+    secrets: [app_key, db_password, mail_password, spotify_client_secret]
     tmpfs:
       - /tmp
       - /srv/soty/storage:uid=82,gid=82,mode=0700
@@ -112,3 +114,5 @@ secrets:
     file: ./docker/secrets/db_password
   mail_password:
     file: ./docker/secrets/mail_password
+  spotify_client_secret:
+    file: ./docker/secrets/spotify_client_secret

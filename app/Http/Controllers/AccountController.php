@@ -73,6 +73,7 @@ class AccountController extends Controller
                     'titulo' => $song->title,
                     'artista' => $song->artist,
                     'portada' => $song->cover,
+                    'enlace' => $song->spotifyUrl(),
                     'resena' => $song->review,
                 ]),
                 'favorita' => $ranking->winner_position,

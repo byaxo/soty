@@ -18,6 +18,7 @@
                         <canvas class="poster" aria-hidden="true" data-poster="{{ json_encode(array_map(fn ($position) => $ranking?->songs->firstWhere('position', $position)?->card(), range(1, 5))) }}"></canvas>
                         <ol class="sr-only">@foreach ($ranking?->songs ?? [] as $song)<li>{{ $song->title }}, de {{ $song->artist }}</li>@endforeach</ol>
                     @endif
+                    @if ($ranking)<x-credit :songs="$ranking->songs" />@endif
                     <p>
                         @if ($ranking?->winner())
                             Tu {{ $period->winnerName() }} es <strong>{{ $ranking->winner()->title }}</strong>, de {{ $ranking->winner()->artist }}.
@@ -57,6 +58,7 @@
                             <strong>{{ Str::ucfirst($ranking->period()->label()) }}</strong>
                             <a href="{{ $ranking->isComplete() ? route('rankings.stories', $key) : route('rankings.edit', $key) }}">{{ $ranking->isComplete() ? 'Ver historias' : 'Ver ranking' }}<span class="sr-only"> de {{ $ranking->period()->label() }}</span></a>
                             <div class="covers" data-covers>@foreach ($ranking->songs as $song)<x-cover :song="$song" />@endforeach</div>
+                            <x-credit :songs="$ranking->songs" />
                         </li>
                     @endforeach
                 </ul>

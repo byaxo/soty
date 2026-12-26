@@ -1,4 +1,4 @@
-import { loadArt } from './art.js';
+import { loadArt, spotifyUrl } from './art.js';
 import { wireLenses } from './lens.js';
 import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
 import { paintStory, wireStoryActions } from './stories.js';
@@ -124,6 +124,10 @@ if (editor) {
             canvas.dataset.title = row.querySelector('[data-title-input]').value.trim();
             canvas.dataset.artist = row.querySelector('[data-artist-input]').value.trim();
             canvas.dataset.art = row.querySelector('[data-cover-input]').value;
+            const link = row.querySelector('[data-listen]');
+            const listen = spotifyUrl({ cover: canvas.dataset.art });
+            link.hidden = !listen;
+            if (listen) link.href = listen;
             if (!canvas.dataset.title) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
         });
         paintCovers(list);
@@ -160,7 +164,7 @@ if (editor) {
     });
     rows().forEach((row) => {
         const field = (name) => row.querySelector(`[data-${name}-input]`);
-        wireSearch(field('title'), editor.dataset.search, async (song) => {
+        wireSearch(field('title'), editor.dataset, async (song) => {
             ['title', 'artist', 'cover'].forEach((name) => { field(name).value = song[name] ?? ''; });
             dirty = true;
             live.textContent = `Elegida: ${song.title}, de ${song.artist}`;

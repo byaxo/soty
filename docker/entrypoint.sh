@@ -3,7 +3,7 @@ set -eu
 
 # Los secretos llegan como ficheros (docker compose "secrets"), no como variables
 # visibles en "docker inspect".
-for name in APP_KEY DB_PASSWORD MAIL_PASSWORD; do
+for name in APP_KEY DB_PASSWORD MAIL_PASSWORD SPOTIFY_CLIENT_SECRET; do
     file="/run/secrets/$(echo "$name" | tr '[:upper:]' '[:lower:]')"
     if [ -s "$file" ]; then
         value="$(cat "$file")"

@@ -12,7 +12,7 @@ const element = (tag, properties = {}, ...children) => {
 };
 
 /** `pick` recibe { title, artist, cover } al elegir un resultado. */
-export function wireSearch(input, endpoint, pick) {
+export function wireSearch(input, { search: endpoint, source }, pick) {
     const id = `resultados-${count++}`;
     const list = element('ul', { id, role: 'listbox', ariaLabel: 'Canciones encontradas' });
     const note = element('p', { role: 'status' });
@@ -66,6 +66,8 @@ export function wireSearch(input, endpoint, pick) {
                 element('small', { textContent: song.album && song.album !== song.title ? `${song.artist}, en ${song.album}` : song.artist })));
         }));
         note.textContent = message;
+        // El logo de Spotify ya dice su nombre.
+        if (songs.length && source === 'Spotify') note.replaceChildren('Resultados de ', element('img', { src: '/spotify-black.svg', alt: source, width: 77, height: 21 }));
         mark(-1);
         // En el móvil el teclado ocupa media pantalla: el campo sube para que se vean los resultados.
         if (popup.hidden && narrow.matches) input.closest('.field').scrollIntoView({ block: 'start' });
@@ -81,7 +83,7 @@ export function wireSearch(input, endpoint, pick) {
             if (!response.ok) throw new Error(String(response.status));
             const { songs: found } = await response.json();
             if (signal.aborted) return;
-            show(found, found.length ? 'Resultados de Deezer' : 'No la encontramos. Puedes escribirla a mano.');
+            show(found, found.length ? `Resultados de ${source}` : 'No la encontramos. Puedes escribirla a mano.');
         } catch {
             if (!signal.aborted) show([], 'El buscador no responde. Puedes escribirla a mano.');
         }

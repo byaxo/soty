@@ -6,7 +6,7 @@
             <p class="lead">Busca cada canción por su título y elígela para traer su portada. Si no aparece, escríbela a mano.</p>
         </div>
 
-        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}">
+        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ $source }}">
             @csrf
             @method('put')
             @error('songs')<p class="error">{{ $message }}</p>@enderror
@@ -23,6 +23,7 @@
                                 <label for="title-{{ $i }}">Canción</label>
                                 <input class="input" id="title-{{ $i }}" name="songs[{{ $i }}][title]" value="{{ $row['title'] }}" maxlength="120" autocomplete="off" placeholder="Busca por título o artista" data-title-input @error("songs.$i.title") aria-invalid="true" aria-describedby="title-{{ $i }}-error" @enderror>
                                 @error("songs.$i.title")<p class="error" id="title-{{ $i }}-error">{{ $message }}</p>@enderror
+                                <a class="listen" href="https://open.spotify.com" target="_blank" rel="noopener noreferrer" data-listen hidden>Escuchar en <img src="/spotify-black.svg" alt="Spotify" width="77" height="21"></a>
                             </div>
                             <div class="field">
                                 <label for="artist-{{ $i }}">Artista</label>
