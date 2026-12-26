@@ -1,5 +1,5 @@
 #!/bin/sh
-# Crea la app de Android para tu dominio:  docker compose run --rm android
+# Crea la app de Android para tu dominio:  COMPOSE_PROFILES=android en .env
 set -eu
 
 case "${DOMAIN:-localhost}" in
