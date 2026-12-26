@@ -134,22 +134,24 @@ def discography(artist):
     """Todas las canciones que MusicBrainz tiene de un artista. Admite una consulta por segundo."""
     offset, total = 0, 1
     while offset < total:
-        query = urllib.parse.urlencode({'query': f'arid:{artist}', 'fmt': 'json', 'limit': 100, 'offset': offset})
-        for attempt in range(40):
-            time.sleep(1.1)
-            try:
-                with urllib.request.urlopen(urllib.request.Request(f'https://musicbrainz.org/ws/2/recording?{query}', headers={'User-Agent': 'soty-catalog/1.0'}), timeout=30) as response:
-                    page = json.load(response)
-                    break
-            except (OSError, ValueError):
-                continue
-        else:
-            raise SystemExit('MusicBrainz no responde')
-        total, offset = page['count'], offset + 100
+        saved = work / f'mb-{artist}-{offset}.json'
+        if not saved.exists():
+            query = urllib.parse.urlencode({'artist': artist, 'inc': 'artist-credits', 'fmt': 'json', 'limit': 100, 'offset': offset})
+            for attempt in range(200):
+                time.sleep(1.2)
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(f'https://musicbrainz.org/ws/2/recording?{query}', headers={'User-Agent': 'soty-catalog/1.0'}), timeout=30) as response:
+                        saved.write_text(json.dumps(json.load(response)))
+                        break
+                except (OSError, ValueError):
+                    continue  # A ratos está saturado y responde 503.
+            else:
+                raise SystemExit('MusicBrainz no responde. Repite más tarde: sigue por donde iba')
+        page = json.loads(saved.read_text())
+        total, offset = page['recording-count'], offset + 100
         for song in page['recordings']:
             if not song.get('video'):
-                yield {'id': song['id'], 'title': song['title'], 'artist': ''.join(c['name'] + c.get('joinphrase', '') for c in song['artist-credit']),
-                       'album': (song.get('releases') or [{}])[0].get('title') or song['title'], 'artist_id': artist}
+                yield {'id': song['id'], 'title': song['title'], 'artist': ''.join(c['name'] + c.get('joinphrase', '') for c in song['artist-credit']), 'artist_id': artist}
 
 
 def favourites(db):
@@ -168,12 +170,14 @@ def favourites(db):
     path.write_text('\n'.join(json.dumps(song) for song in found))
     db.execute('BEGIN')
     db.execute(f"""INSERT INTO songs (id, title, artist, album, artist_id, lookup)
-        SELECT id, title, artist, album, artist_id, 'mb:' || {plain('artist')} || '|' || {plain('title')} FROM read_json('{path}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', artist: 'VARCHAR', album: 'VARCHAR', artist_id: 'VARCHAR'}}) n
+        SELECT id, title, artist, '', artist_id, 'mb:' || {plain('artist')} || '|' || {plain('title')} FROM read_json('{path}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', artist: 'VARCHAR', artist_id: 'VARCHAR'}}) n
         WHERE id NOT IN (SELECT id FROM songs) AND {plain('artist')} || '|' || {plain('title')} NOT IN (
             SELECT {plain('artist')} || '|' || {plain('title')} FROM songs WHERE artist_id IN (SELECT unnest(?)) OR regexp_matches(artist, ?))
         QUALIFY row_number() OVER (PARTITION BY {plain('artist')}, {plain('title')} ORDER BY id) = 1""", [artists, CREDITED])
     db.execute('CREATE TABLE favourites AS SELECT id FROM songs WHERE artist_id IN (SELECT unnest(?)) OR regexp_matches(artist, ?)', [artists, CREDITED])
     db.execute('COMMIT')
+    for saved in work.glob('mb-*.json'):
+        saved.unlink()
     print('favoritos:', db.execute("SELECT count(*), count(*) FILTER (WHERE lookup LIKE 'mb:%') FROM favourites JOIN songs USING (id)").fetchone(), flush=True)
 
 
@@ -213,9 +217,9 @@ def main(dump):
             artists = (row.get('artist') or {}).get('artists') or [{}]
             date = (row.get('recording') or {}).get('first_release_date') or ''
             yield {'id': id, 'cover': release.get('caa_release_mbid') if release.get('caa_id') else None,
-                   'year': int(date[:4]) if date[:4].isdigit() else release.get('year'), 'latin': int(artists[0].get('area') in LATIN)}
+                   'year': int(date[:4]) if date[:4].isdigit() else release.get('year'), 'latin': int(artists[0].get('area') in LATIN), 'album': release.get('name')}
 
-    fetch(db, 'details', 'id VARCHAR, cover VARCHAR, year INTEGER, latin INTEGER',
+    fetch(db, 'details', 'id VARCHAR, cover VARCHAR, year INTEGER, latin INTEGER, album VARCHAR',
           f"""SELECT id FROM (
                   SELECT c.id, spanish, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best, listens, c.id IN (SELECT id FROM favourites) AS favourite
                   FROM candidates c JOIN song_listens l ON l.id = c.id WHERE listens >= 100 OR c.id IN (SELECT id FROM favourites)
@@ -227,10 +231,10 @@ def main(dump):
           lambda ids: [{'id': row['recording_mbid'], 'users': row['total_user_count'] or 0} for row in ask('popularity/recording', {'recording_mbids': ids})])
 
     # Agrupadas por artista y disco se comprimen mejor; el orden lo da la columna de oyentes.
-    rows = db.execute("""SELECT s.title, s.artist, s.album, d.cover, d.year, (d.latin = 1 OR coalesce(c.spanish, false))::INT, u.users
+    rows = db.execute("""SELECT s.title, s.artist, coalesce(nullif(s.album, ''), d.album) AS album, d.cover, d.year, (d.latin = 1 OR coalesce(c.spanish, false))::INT, u.users
         FROM details d JOIN songs s ON s.id = d.id JOIN song_users u ON u.id = d.id LEFT JOIN candidates c ON c.id = d.id
         QUALIFY row_number() OVER (PARTITION BY s.lookup ORDER BY u.users DESC, s.id) = 1
-        ORDER BY s.artist, s.album, s.title""").fetchall()
+        ORDER BY s.artist, 3, s.title""").fetchall()
     clean = lambda value: '' if value is None else ' '.join(str(value).split())
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with open(OUT, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', compresslevel=9, mtime=0, filename='') as packed, io.TextIOWrapper(packed, 'utf-8', newline='\n') as text:
