@@ -496,12 +496,18 @@ body:has(> .errorpage) { background: linear-gradient(120deg, #2400a9 15%, #6a0a8
     * { transition: none !important; animation: none !important; }
 }
 
-/* Quien pide menos transparencia o más contraste recibe superficies opacas. */
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+/* Con menos transparencia (en Windows basta con apagar sus efectos) el vidrio sigue ahí, pero lo que
+   lleva texto oscuro encima deja pasar mucho menos fondo. */
+@media (prefers-reduced-transparency: reduce) {
+    .toplist, .results, .savebar, .tray { background: rgb(255 255 255 / 0.86); }
+}
+
+/* Quien pide más contraste recibe superficies opacas. */
+@media (prefers-contrast: more) {
     .glass, .tabs, .toplist, .results, .savebar, .tray { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
     .glass { background: #17102e; }
     .sheet, .toplist, .results, .savebar, .tray { background: #fff; }
 }
-@media (prefers-reduced-transparency: reduce) and (max-width: 60rem), (prefers-contrast: more) and (max-width: 60rem) {
+@media (prefers-contrast: more) and (max-width: 60rem) {
     .tabs { background: #fff; }
 }
