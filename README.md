@@ -100,7 +100,7 @@ La app de Android es la misma web en su propia ventana, y solo pide permiso de i
 | App de Android | Solo permiso de internet; solo navega por tu dominio y por HTTPS; el puente con el móvil solo guarda archivos y abre Instagram; presta cada imagen a una sola app |
 | Contenedores | Sin root, sistema de ficheros de solo lectura, sin *capabilities*, `no-new-privileges`, límites de memoria y procesos |
 | Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
-| Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
+| Claves | Se crean solas en el primer arranque, en `datos/claves/`; cada servicio ve solo las suyas, fuera de Git y de las imágenes |
 
 ## Accesibilidad
 
