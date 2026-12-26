@@ -1,120 +1,68 @@
-import { assignStyles, drawDisc, fitDisplay, loadFonts, paintBody, paintLines } from './label.js';
+import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintBand } from './type.js';
 
 const W = 1080;
 const H = 1920;
-const M = 84;
-const INK = '#3a0a1f';
-const PINK = '#f7c6d9';
+const M = 64;
 
 // Instagram tapa unos 250 px arriba y 200 abajo con su propia interfaz: ahí no va texto.
+const TOP = 250;
+const BOTTOM = 1720;
 
-function signature(ctx, name, color) {
-    ctx.fillStyle = color;
-    ctx.textAlign = 'left';
-    paintLines(ctx, fitDisplay(ctx, 'soty', { maxWidth: 300, maxLines: 1, max: 64, min: 64 }), M, 1692);
+function signature(ctx, name, ink) {
+    fillBlock(ctx, 'soty', { x: M, y: BOTTOM - 46, w: 170, h: 62, ink, phase: 5.2, pitch: 1.9, upper: false });
+    ctx.fillStyle = ink;
     ctx.textAlign = 'right';
-    paintBody(ctx, name, W - M, 1726, { size: 38, weight: 700, maxWidth: 560 });
+    bodyText(ctx, name, W - M, BOTTOM - 4, { size: 38, maxWidth: 620 });
 }
 
 function topFive(ctx, { songs, period, name }) {
     const styles = assignStyles(songs);
+    const heading = 118;
+    const ends = [750, 968, 1186, 1404, H];
+    let y = 0;
 
-    ctx.fillStyle = PINK;
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.fillStyle = INK;
-    ctx.textAlign = 'left';
-    const heading = fitDisplay(ctx, `Mi top 5 de ${period.short}`, { maxWidth: W - 2 * M, maxLines: 1, max: 120, min: 40 });
-    paintLines(ctx, heading, M, 330 - heading.height / 2);
-
-    let y = 430;
     songs.forEach((song, i) => {
-        const style = styles[i];
         const first = i === 0;
-        const h = first ? 390 : 205;
-        const r = first ? 330 : 88;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, y, W, h + 1);
-        ctx.clip();
-        ctx.fillStyle = style.bg;
-        ctx.fillRect(0, y, W, h + 1);
-        drawDisc(ctx, { x: W - (first ? 60 : M + r), y: y + h / 2, r, song, style, vinyl: first ? 0.6 : 0.74, hole: style.bg });
-
-        ctx.fillStyle = style.ink;
-        ctx.textAlign = 'left';
-        ctx.font = `800 ${first ? 150 : 84}px "Anybody 100", sans-serif`;
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(i + 1), M, y + h / 2);
-
-        const x = first ? 230 : 190;
-        const maxWidth = W - x - (first ? 420 : 290);
-        const artist = first ? 42 : 32;
-        const title = fitDisplay(ctx, song.title, { maxWidth, maxLines: 2, max: first ? 92 : 58, min: first ? 48 : 34 });
-        const gap = first ? 22 : 12;
-        const top = y + (h - title.height - gap - artist) / 2;
-        const bottom = paintLines(ctx, title, x, top);
-        paintBody(ctx, song.artist, x, bottom + gap + artist / 2, { size: artist, weight: 600, maxWidth });
-        ctx.restore();
-
-        y += h;
+        paintBand(ctx, {
+            y, w: W, h: ends[i] - y, pad: M, position: i + 1, song, style: styles[i],
+            size: first ? 42 : 34,
+            inset: first ? TOP + heading - 40 : -14,
+            outset: i === 4 ? H - BOTTOM + 66 : -14,
+        });
+        y = ends[i];
     });
 
-    signature(ctx, name, INK);
+    ctx.fillStyle = styles[0].ink;
+    ctx.textAlign = 'left';
+    bodyText(ctx, `Mi top 5 de ${period.short}`, M, TOP + 62, { size: 66, maxWidth: W - 2 * M });
+    signature(ctx, name, styles[4].ink);
 }
 
 function winner(ctx, { songs, period, name, winner: position, dedication }) {
     const style = assignStyles(songs)[position - 1];
     const song = songs[position - 1];
+    const maxWidth = W - 2 * M;
 
     ctx.fillStyle = style.bg;
     ctx.fillRect(0, 0, W, H);
-    drawDisc(ctx, { x: W / 2, y: 470, r: 740, song, style, vinyl: 0.67, text: true, hole: style.bg });
-
     ctx.fillStyle = style.ink;
     ctx.textAlign = 'left';
-    const heading = fitDisplay(ctx, `Mi canción de ${period.short}`, { maxWidth: W - 2 * M, maxLines: dedication ? 1 : 2, max: dedication ? 74 : 150, min: 40 });
-    const y = paintLines(ctx, heading, M, 1250);
+    bodyText(ctx, `Mi canción de ${period.short}`, M, TOP + 62, { size: 66, maxWidth });
 
-    if (dedication) {
-        const phrase = fitBody(ctx, `«${dedication}»`, { maxWidth: W - 2 * M, maxHeight: 1660 - y - 40, max: 64, min: 38 });
-        paintLines(ctx, phrase, M, y + 40);
-    }
+    const end = dedication ? 1190 : 1480;
+    fillBlock(ctx, song.title, { x: M, y: TOP + 120, w: maxWidth, h: end - TOP - 120, ...style });
+    ctx.fillStyle = style.ink;
+    bodyText(ctx, song.artist, M, end + 82, { size: 62, maxWidth });
+    if (dedication) bodyBlock(ctx, dedication, M, end + 140, { maxWidth, maxHeight: BOTTOM - 100 - end - 140, max: 58, min: 38 });
 
     signature(ctx, name, style.ink);
-}
-
-function fitBody(ctx, text, { maxWidth, maxHeight, max, min }) {
-    const leading = 1.22;
-    for (let size = max; ; size -= 2) {
-        const font = `500 ${size}px "Hanken Grotesk Variable", system-ui, sans-serif`;
-        ctx.font = font;
-        const lines = [''];
-        // Se parte por caracteres solo si una palabra no cabe entera en la línea.
-        for (const word of text.split(/\s+/)) {
-            const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
-            if (ctx.measureText(next).width <= maxWidth) {
-                lines[lines.length - 1] = next;
-                continue;
-            }
-            if (lines.at(-1)) lines.push('');
-            for (const char of word) {
-                if (ctx.measureText(lines.at(-1) + char).width > maxWidth) lines.push('');
-                lines[lines.length - 1] += char;
-            }
-        }
-        const height = lines.length * size * leading;
-        if (height <= maxHeight || size <= min) return { font, lines, size, height, leading };
-    }
 }
 
 export async function paintStory(canvas, data) {
     canvas.width = W;
     canvas.height = H;
     await loadFonts(data.songs.map((song) => song.title + song.artist).join('') + data.name + (data.dedication ?? ''));
-    const ctx = canvas.getContext('2d');
-    (canvas.dataset.story === 'winner' ? winner : topFive)(ctx, data);
+    (canvas.dataset.story === 'winner' ? winner : topFive)(canvas.getContext('2d'), data);
 }
 
 /** Botones de compartir y descargar de una historia ya pintada. */

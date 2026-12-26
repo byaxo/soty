@@ -9,11 +9,11 @@
             @endif
         </div>
         @if ($ranking?->songs->isNotEmpty())
-            <ol class="tracklist" data-disc-group>
+            <ol class="tracklist" data-covers>
                 @foreach ($ranking->songs as $song)
                     <li>
                         <strong>{{ $song->position }}</strong>
-                        <x-disc :song="$song" />
+                        <x-cover :song="$song" />
                         <div><strong>{{ $song->title }}</strong>{{ $song->artist }}</div>
                         @if ($song->review)<p class="review">{{ $song->review }}</p>@endif
                     </li>

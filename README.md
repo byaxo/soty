@@ -65,5 +65,5 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 
 - `app/Support/Period.php`: cuándo se puede editar cada ranking.
 - `app/Http/Controllers/RankingController.php`: top 5, favorita e historias.
-- `resources/js/label.js`: la «galleta» del disco que genera cada canción.
+- `resources/js/type.js`: las letras que llenan portadas, carteles e historias, y los colores de cada canción.
 - `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).

@@ -1,72 +1,107 @@
-import { assignStyles, drawDisc, loadFonts } from './label.js';
+import { assignStyles, fillBlock, loadFonts, paintCover, paintPoster } from './type.js';
 import { paintStory, wireStoryActions } from './stories.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-// --- Galletas -------------------------------------------------------------
+/** Ajusta el lienzo a su tamaño en pantalla y devuelve sus medidas en píxeles reales. */
+function fit(canvas) {
+    const ratio = Math.min(devicePixelRatio || 1, 2);
+    const w = Math.round(canvas.clientWidth * ratio);
+    const h = Math.round(canvas.clientHeight * ratio);
+    if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+    }
+    return { ctx: canvas.getContext('2d'), w, h };
+}
 
-function paintDisc(canvas, song, style) {
-    const side = Math.round((canvas.clientWidth || 80) * Math.min(devicePixelRatio || 1, 2));
-    canvas.width = side;
-    canvas.height = side;
-    drawDisc(canvas.getContext('2d'), {
-        x: side / 2,
-        y: side / 2,
-        r: side / 2,
-        song,
-        style,
-        vinyl: 'text' in canvas.dataset ? 0.62 : 0.78,
-        text: 'text' in canvas.dataset,
-        hole: getComputedStyle(canvas).getPropertyValue('--hole').trim() || undefined,
+// --- Portadas, carteles y rótulos ------------------------------------------
+
+function paintCovers(group) {
+    const covers = [...group.querySelectorAll('canvas[data-cover]')].filter((canvas) => canvas.dataset.title);
+    const songs = covers.map(({ dataset }) => ({ title: dataset.title, artist: dataset.artist ?? '' }));
+    assignStyles(songs).forEach((style, i) => {
+        const { ctx, w } = fit(covers[i]);
+        paintCover(ctx, w, songs[i], style);
     });
 }
 
-function paintGroup(group) {
-    const discs = [...group.querySelectorAll('canvas[data-disc]')].filter((canvas) => canvas.dataset.title);
-    const songs = discs.map(({ dataset }) => ({ title: dataset.title, artist: dataset.artist ?? '' }));
-    assignStyles(songs).forEach((style, i) => paintDisc(discs[i], songs[i], style));
+function paintAll() {
+    document.querySelectorAll('[data-covers]').forEach(paintCovers);
+    document.querySelectorAll('canvas[data-poster]').forEach((canvas) => {
+        const { ctx, w, h } = fit(canvas);
+        paintPoster(ctx, w, h, JSON.parse(canvas.dataset.poster));
+    });
+    document.querySelectorAll('canvas[data-block]').forEach((canvas) => {
+        const { ctx, w, h } = fit(canvas);
+        ctx.clearRect(0, 0, w, h);
+        fillBlock(ctx, canvas.dataset.block, { x: 0, y: 0, w, h, ink: getComputedStyle(canvas).color, phase: 1.2, pitch: 1.1 });
+    });
 }
 
-const groups = [...document.querySelectorAll('[data-disc-group]')];
-groups.forEach(paintGroup);
-loadFonts([...document.querySelectorAll('canvas[data-disc]')].map((c) => c.dataset.title + c.dataset.artist).join('') || undefined)
-    .then(() => groups.forEach(paintGroup));
+const written = [...document.querySelectorAll('[data-title], [data-poster]')]
+    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '')).join('');
+loadFonts(written).then(paintAll);
 
 let resizing;
 addEventListener('resize', () => {
     clearTimeout(resizing);
-    resizing = setTimeout(() => groups.forEach(paintGroup), 150);
+    resizing = setTimeout(paintAll, 120);
 });
 
-// --- Portada: escribe tu canción y se graba en el disco -------------------
+// --- Inicio: la pregunta llena la pantalla y tu canción ocupa su lugar ------
 
-const press = document.querySelector('[data-press]');
-if (press) {
-    const canvas = press.querySelector('canvas');
-    const [title, artist] = ['title', 'artist'].map((name) => press.querySelector(`[data-press-${name}]`));
-    const fallback = { ...canvas.dataset };
-    let timer;
+const stage = document.querySelector('[data-stage]');
+if (stage) {
+    const canvas = stage.querySelector('canvas');
+    const [title, artist] = ['title', 'artist'].map((name) => stage.querySelector(`[data-stage-${name}]`));
+    const question = canvas.dataset.question;
+    const root = document.documentElement.style;
+    const DURATION = 1500;
+    let started = 0;
+    let running = false;
+    let song = { title: question, artist: '' };
+    let style;
 
-    const spin = (turns, duration) => {
-        if (calm.matches) return;
-        canvas.getAnimations().forEach((animation) => animation.cancel());
-        canvas.animate(
-            [{ transform: `rotate(${-360 * turns}deg)` }, { transform: 'rotate(0deg)' }],
-            { duration, easing: 'cubic-bezier(.12,.7,.2,1)' },
-        );
+    const draw = (progress) => {
+        const { ctx, w, h } = fit(canvas);
+        const left = (1 - progress) ** 3;
+        ctx.clearRect(0, 0, w, h);
+        fillBlock(ctx, song.title, { x: 0, y: 0, w, h, ...style, swing: 38 + 62 * left, shift: -7 * left });
+    };
+    const frame = (now) => {
+        const progress = Math.min(1, (now - started) / DURATION);
+        draw(progress);
+        running = progress < 1;
+        if (running) requestAnimationFrame(frame);
+    };
+    const play = () => {
+        if (calm.matches) return draw(1);
+        started = performance.now();
+        if (!running) {
+            running = true;
+            requestAnimationFrame(frame);
+        }
+    };
+    const update = async () => {
+        song = { title: title.value.trim() || question, artist: artist.value.trim() };
+        [style] = assignStyles([song]);
+        if (song.title !== question) {
+            root.setProperty('--ground', style.bg);
+            root.setProperty('--ink', style.ink);
+        } else {
+            root.removeProperty('--ground');
+            root.removeProperty('--ink');
+            style = { ...style, bg: '', ink: getComputedStyle(stage).color, phase: 0.6, pitch: 0.8 };
+        }
+        await loadFonts(song.title);
+        play();
     };
 
-    const update = () => {
-        const typed = title.value.trim() || artist.value.trim();
-        canvas.dataset.title = title.value.trim() || (typed ? 'Tu canción' : fallback.title);
-        canvas.dataset.artist = artist.value.trim() || (typed ? '' : fallback.artist);
-        loadFonts(canvas.dataset.title + canvas.dataset.artist).then(() => paintGroup(press));
-        clearTimeout(timer);
-        timer = setTimeout(() => spin(1, 1100), 450);
-    };
-
+    stage.classList.add('is-live');
     [title, artist].forEach((input) => input.addEventListener('input', update));
-    spin(1.5, 2200);
+    addEventListener('resize', () => { if (!running) draw(1); });
+    update();
 }
 
 // --- Editor del top 5 -----------------------------------------------------
@@ -90,10 +125,9 @@ if (editor) {
             const canvas = row.querySelector('canvas');
             canvas.dataset.title = row.querySelector('[data-title-input]').value.trim();
             canvas.dataset.artist = row.querySelector('[data-artist-input]').value.trim();
-            canvas.classList.toggle('disc--empty', !canvas.dataset.title);
             if (!canvas.dataset.title) canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height);
         });
-        paintGroup(list);
+        paintCovers(list);
     };
 
     const move = (row, step) => {
@@ -122,6 +156,8 @@ if (editor) {
         dirty = true;
         refresh();
     });
+    // Un alfabeto nuevo puede necesitar otra parte de la fuente: se carga al salir del campo.
+    list.addEventListener('change', (event) => loadFonts(event.target.value).then(refresh));
     editor.addEventListener('submit', () => { dirty = false; });
     addEventListener('beforeunload', (event) => { if (dirty) event.preventDefault(); });
     refresh();

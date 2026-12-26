@@ -11,11 +11,11 @@
             @method('put')
             @error('songs')<p class="error">{{ $message }}</p>@enderror
             <p class="sr-only" aria-live="polite" data-live></p>
-            <ol class="rows" data-rows data-disc-group>
+            <ol class="rows" data-rows data-covers>
                 @foreach ($rows as $i => $row)
                     <li class="row" data-row>
                         <span class="row__position" data-position>{{ $i + 1 }}</span>
-                        <x-disc :title="$row['title']" :artist="$row['artist']" />
+                        <x-cover :title="$row['title']" :artist="$row['artist']" />
                         <div class="row__fields">
                             <input type="hidden" name="songs[{{ $i }}][was]" value="{{ $row['was'] }}">
                             <div class="field">

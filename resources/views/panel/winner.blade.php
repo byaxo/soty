@@ -12,12 +12,12 @@
         <form class="stack" method="post" action="{{ route('rankings.winner.update', $period->key()) }}">
             @csrf
             @method('put')
-            <fieldset class="choices" data-disc-group>
+            <fieldset class="choices" data-covers>
                 <legend class="sr-only">Tu {{ $period->winnerName() }}</legend>
                 @foreach ($ranking->songs as $song)
                     <label class="choice">
                         <input type="radio" name="winner_position" value="{{ $song->position }}" required @checked($picked == $song->position)>
-                        <x-disc :song="$song" />
+                        <x-cover :song="$song" />
                         <span class="choice__name">{{ $song->title }}<span>{{ $song->artist }}</span></span>
                         <span class="choice__picked" aria-hidden="true">Elegida</span>
                     </label>

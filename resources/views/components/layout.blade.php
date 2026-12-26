@@ -1,4 +1,4 @@
-@props(['title' => null, 'pink' => false, 'description' => null])
+@props(['title' => null, 'color' => '#ffffff', 'description' => null])
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -6,14 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title ? "$title | soty" : 'soty: tu canción del año' }}</title>
     <meta name="description" content="{{ $description ?? 'Haz el top 5 de tus canciones del año, elige la favorita y compártelo en dos historias de Instagram.' }}">
-    <meta name="theme-color" content="{{ $pink ? '#f7c6d9' : '#fff5f9' }}">
+    <meta name="theme-color" content="{{ $color }}">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body @class(['on-pink' => $pink])>
+<body>
     <a class="skip" href="#contenido">Saltar al contenido</a>
     <header class="top wrap">
-        <a class="wordmark" href="{{ auth()->check() ? route('panel') : route('home') }}">soty</a>
+        <a class="wordmark" href="{{ auth()->check() ? route('panel') : route('home') }}"><x-wordmark /></a>
         <nav aria-label="Principal">
             @auth
                 <a href="{{ route('panel') }}">Panel</a>
@@ -34,7 +34,7 @@
     <main id="contenido">{{ $slot }}</main>
     <footer class="foot">
         <div class="wrap">
-            <span class="wordmark">soty</span>
+            <span class="wordmark"><x-wordmark /></span>
             <a href="{{ route('security') }}">Seguridad</a>
             <a href="{{ route('terms') }}">Términos y condiciones</a>
         </div>

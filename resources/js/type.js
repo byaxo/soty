@@ -1,0 +1,296 @@
+// El título es la portada: llena su espacio de borde a borde y cada letra tiene su
+// propia anchura, como una onda. Color y onda salen siempre del título y el artista.
+
+import latin from '@fontsource-variable/anybody/files/anybody-latin-standard-normal.woff2?url';
+import latinExt from '@fontsource-variable/anybody/files/anybody-latin-ext-standard-normal.woff2?url';
+
+const PALETTES = [
+    { bg: '#c7b5ff', ink: '#2a0a73' }, // lila
+    { bg: '#c91526', ink: '#ffe3ee' }, // rojo
+    { bg: '#00432d', ink: '#a9f0c4' }, // bosque
+    { bg: '#8fd2ff', ink: '#0b1c86' }, // cielo
+    { bg: '#ffbf1f', ink: '#7a1400' }, // ámbar
+    { bg: '#ff6db3', ink: '#3f0026' }, // fucsia
+];
+const EMPTY = { bg: '#ededed', ink: '#666666' };
+
+const STEPS = Array.from({ length: 11 }, (_, i) => 50 + i * 10);
+const EM = 100;
+const BODY = '"Hanken Grotesk Variable", system-ui, sans-serif';
+const FALLBACK = '"Hanken Grotesk Variable", system-ui, sans-serif';
+const fontAt = (step) => `850 ${EM}px "Anybody ${step}", ${FALLBACK}`;
+
+// El lienzo no sabe pedir una anchura concreta de una fuente variable, así que cada
+// anchura se registra como una familia propia. El archivo solo se descarga una vez.
+for (const step of STEPS) {
+    for (const [url, unicodeRange] of [
+        [latin, 'U+0-FF, U+131, U+152-153, U+2C6, U+2DA, U+2DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+20AC'],
+        [latinExt, 'U+100-130, U+132-151, U+154-24F, U+1E00-1EFF'],
+    ]) {
+        document.fonts.add(new FontFace(`Anybody ${step}`, `url(${url})`, { weight: '100 900', stretch: `${step}%`, unicodeRange }));
+    }
+}
+
+/** Los lienzos no esperan a las fuentes: hay que cargarlas antes de medir o dibujar. */
+export async function loadFonts(text = '') {
+    const sample = `Aá${text}${text.toLocaleUpperCase('es')}`;
+    await Promise.all([
+        ...STEPS.map((step) => document.fonts.load(fontAt(step), sample)),
+        document.fonts.load(`500 40px ${BODY}`, sample),
+        document.fonts.load(`700 40px ${BODY}`, sample),
+    ]).catch(() => {});
+    glyphs.clear();
+    layouts.clear();
+}
+
+function hash(text) {
+    let h = 2166136261;
+    for (const char of text) h = Math.imul(h ^ char.codePointAt(0), 16777619);
+    return (h ^ (h >>> 15)) >>> 0;
+}
+
+const keyOf = (song) => `${song.title}|${song.artist}`.toLowerCase().trim();
+
+/** Reparte colores sin repetir dentro de un mismo grupo y sin depender del orden. */
+export function assignStyles(songs) {
+    const taken = new Set();
+    const styles = new Map();
+
+    [...new Set(songs.map(keyOf))].sort().forEach((key) => {
+        const seed = hash(key);
+        let index = seed % PALETTES.length;
+        for (let i = 0; i < PALETTES.length && taken.has(index); i++) index = (index + 1) % PALETTES.length;
+        taken.add(index);
+        styles.set(key, { ...PALETTES[index], ...waveOf(seed) });
+    });
+
+    return songs.map((song) => styles.get(keyOf(song)));
+}
+
+const waveOf = (seed) => ({ phase: ((seed >>> 4) % 628) / 100, pitch: 0.55 + ((seed >>> 12) % 100) / 110 });
+
+// --- Medidas ----------------------------------------------------------------
+
+const probe = document.createElement('canvas').getContext('2d');
+const glyphs = new Map();
+
+// El espacio no sigue la onda: si se estrecha, las palabras se pegan.
+const SPACE = { width: 34, up: 0, down: 0 };
+
+function glyph(unit, step) {
+    if (unit === ' ') return SPACE;
+    const key = `${step}${unit}`;
+    let box = glyphs.get(key);
+    if (!box) {
+        probe.font = fontAt(step);
+        const m = probe.measureText(unit);
+        box = { width: m.width, up: m.actualBoundingBoxAscent, down: Math.max(0, m.actualBoundingBoxDescent) };
+        glyphs.set(key, box);
+    }
+    return box;
+}
+
+const segmenter = new Intl.Segmenter('es', { granularity: 'grapheme' });
+// Árabe, devanagari y otras escrituras se rompen si se pintan letra a letra: van enteras.
+const SEPARABLE = /^[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{N}\p{P}\p{S}\p{M}\s]+$/u;
+const unitsOf = (line) => (SEPARABLE.test(line) ? [...segmenter.segment(line)].map((s) => s.segment) : [line]);
+
+const naturalWidth = (line) => unitsOf(line).reduce((sum, unit) => sum + glyph(unit, 100).width, 0);
+
+/** Parte las palabras en `count` líneas lo más parejas posible. */
+function split(words, count) {
+    if (count === 1) return [words.join(' ')];
+    let best = null;
+    for (let i = 1; i <= words.length - count + 1; i++) {
+        const lines = [words.slice(0, i).join(' '), ...split(words.slice(i), count - 1)];
+        const widest = Math.max(...lines.map(naturalWidth));
+        if (!best || widest < best.widest) best = { lines, widest };
+    }
+    return best.lines;
+}
+
+/** Decide en cuántas líneas va un texto para llenar w × h deformando lo menos posible. */
+function compose(text, w, h) {
+    const key = `${w}|${h}|${text}`;
+    if (!layouts.has(key)) {
+        if (layouts.size > 60) layouts.clear();
+        layouts.set(key, arrange(text, w, h));
+    }
+    return layouts.get(key);
+}
+
+const layouts = new Map();
+const MAX_WORDS = 14;
+
+function arrange(text, w, h) {
+    const words = text.trim().split(/\s+/);
+    if (words.length > MAX_WORDS) words.splice(MAX_WORDS, Infinity, '…');
+    let best = null;
+
+    for (let count = 1; count <= Math.min(words.length, 5); count++) {
+        const lines = split(words, count).map((line) => {
+            const units = unitsOf(line);
+            const boxes = units.map((unit) => glyph(unit, 100));
+            const up = Math.max(...boxes.map((box) => box.up), 1);
+            const down = Math.max(...boxes.map((box) => box.down));
+            // Alto que tendría la línea si llenase el ancho sin deformarse.
+            return { units, up, down, ideal: (w / naturalWidth(line)) * (up + down) };
+        });
+        const cap = Math.min(...lines.map((line) => line.ideal)) * 1.9;
+        lines.forEach((line) => { line.ideal = Math.min(line.ideal, cap); });
+        const total = lines.reduce((sum, line) => sum + line.ideal, 0);
+        const strain = Math.abs(Math.log(h / total));
+        if (!best || strain < best.strain) best = { lines, total, strain };
+    }
+    return best;
+}
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+/**
+ * Llena el rectángulo con el texto. `swing` es cuánto varían las letras entre sí
+ * y `shift` desplaza la onda: moverlos en el tiempo es la animación.
+ */
+export function fillBlock(ctx, title, { x, y, w, h, ink, phase = 0, pitch = 0.9, swing = 38, shift = 0, upper = true }) {
+    const text = upper ? title.toLocaleUpperCase('es') : title;
+    if (!text.trim() || w <= 0 || h <= 0) return;
+    const { lines, total } = compose(text, w, h);
+    const gap = Math.min(h * 0.035, 22);
+    const room = h - gap * (lines.length - 1);
+    let index = 0;
+
+    const rows = lines.map((line) => {
+        let height = (line.ideal / total) * room;
+        const wave = line.units.map(() => Math.sin(index++ * pitch + phase + shift));
+        const widthAt = (base) => line.units.reduce((sum, unit, i) => sum + advance(unit, base + swing * wave[i]), 0);
+
+        // Anchura de letra que llena la línea; lo que falte lo pone un estirado final.
+        const target = (w * (line.up + line.down)) / height;
+        let low = 20;
+        let high = 180;
+        for (let i = 0; i < 14; i++) {
+            const middle = (low + high) / 2;
+            if (widthAt(middle) < target) low = middle;
+            else high = middle;
+        }
+        const natural = widthAt(low);
+        let sy = height / (line.up + line.down);
+        const sx = Math.min(w / natural, sy * 2.2);
+        if (sx < sy * 0.38) {
+            sy = sx / 0.38;
+            height = sy * (line.up + line.down);
+        }
+        return { ...line, wave, base: low, sx, sy, height };
+    });
+
+    let top = y + (room - rows.reduce((sum, row) => sum + row.height, 0)) / 2;
+    ctx.save();
+    ctx.fillStyle = ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+    for (const row of rows) {
+        let cursor = x;
+        row.units.forEach((unit, i) => {
+            const width = row.base + swing * row.wave[i];
+            const step = nearest(width);
+            const wanted = advance(unit, width);
+            ctx.save();
+            ctx.translate(cursor, top + row.up * row.sy);
+            ctx.scale((row.sx * wanted) / glyph(unit, step).width || 0, row.sy);
+            ctx.font = fontAt(step);
+            ctx.fillText(unit, 0, 0);
+            ctx.restore();
+            cursor += wanted * row.sx;
+        });
+        top += row.height + gap;
+    }
+    ctx.restore();
+}
+
+const nearest = (width) => clamp(Math.round(width / 10) * 10, 50, 150);
+
+/** Ancho de una letra en cualquier punto del eje, interpolando entre los pasos medidos. */
+function advance(unit, width) {
+    const at = clamp(width, 50, 150);
+    const low = Math.min(140, Math.floor(at / 10) * 10);
+    const a = glyph(unit, low).width;
+    return a + (glyph(unit, low + 10).width - a) * ((at - low) / 10);
+}
+
+// --- Texto normal -----------------------------------------------------------
+
+export function bodyText(ctx, text, x, y, { size, weight = 700, maxWidth }) {
+    ctx.font = `${weight} ${size}px ${BODY}`;
+    ctx.textBaseline = 'alphabetic';
+    let shown = text;
+    if (ctx.measureText(text).width > maxWidth) {
+        const chars = [...text];
+        do chars.pop(); while (chars.length && ctx.measureText(`${chars.join('').trimEnd()}…`).width > maxWidth);
+        shown = `${chars.join('').trimEnd()}…`;
+    }
+    ctx.fillText(shown, x, y);
+}
+
+/** Párrafo que encoge hasta caber; devuelve la altura usada. */
+export function bodyBlock(ctx, text, x, y, { maxWidth, maxHeight, max, min, weight = 500, leading = 1.2 }) {
+    for (let size = max; ; size -= 2) {
+        ctx.font = `${weight} ${size}px ${BODY}`;
+        const lines = [''];
+        for (const word of text.split(/\s+/)) {
+            const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+            if (ctx.measureText(next).width <= maxWidth) {
+                lines[lines.length - 1] = next;
+                continue;
+            }
+            // Una palabra más larga que la línea se parte por letras.
+            if (lines.at(-1)) lines.push('');
+            for (const char of word) {
+                if (ctx.measureText(lines.at(-1) + char).width > maxWidth) lines.push('');
+                lines[lines.length - 1] += char;
+            }
+        }
+        if (lines.length * size * leading > maxHeight && size > min) continue;
+        ctx.textBaseline = 'alphabetic';
+        lines.forEach((line, i) => ctx.fillText(line, x, y + size * (0.82 + i * leading)));
+        return lines.length * size * leading;
+    }
+}
+
+// --- Piezas -----------------------------------------------------------------
+
+export function paintCover(ctx, side, song, style) {
+    const pad = side * 0.075;
+    ctx.fillStyle = style.bg;
+    ctx.fillRect(0, 0, side, side);
+    fillBlock(ctx, song.title, { x: pad, y: pad, w: side - 2 * pad, h: side - 2 * pad, ...style });
+}
+
+/** Franja de un puesto: número y artista en una línea, y el título llenando el resto. */
+export function paintBand(ctx, { x = 0, y, w, h, pad, size, position, song, style = EMPTY, inset = 0, outset = 0 }) {
+    ctx.fillStyle = style.bg;
+    ctx.fillRect(x, y, w, h + 1);
+    ctx.fillStyle = style.ink;
+    ctx.textAlign = 'left';
+    const line = y + inset + pad * 0.62 + size * 0.75;
+    bodyText(ctx, String(position), x + pad, line, { size, maxWidth: size * 2 });
+    if (!song) return;
+    bodyText(ctx, song.artist, x + pad + size * 1.15, line, { size, maxWidth: w - 2 * pad - size * 1.15 });
+    const top = line + size * 0.5;
+    fillBlock(ctx, song.title, { x: x + pad, y: top, w: w - 2 * pad, h: y + h - outset - pad * 0.62 - top, ...style });
+}
+
+export function paintPoster(ctx, w, h, songs) {
+    const styles = assignStyles(songs.filter(Boolean));
+    const first = h * 0.34;
+    const rest = (h - first) / 4;
+    let next = 0;
+    let y = 0;
+    for (let i = 0; i < 5; i++) {
+        const height = i === 0 ? first : rest;
+        paintBand(ctx, {
+            y, w, h: height, pad: w * 0.045, size: w * 0.034, position: i + 1,
+            song: songs[i], style: songs[i] ? styles[next++] : EMPTY,
+        });
+        y += height;
+    }
+}

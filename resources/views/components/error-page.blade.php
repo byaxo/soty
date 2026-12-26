@@ -9,7 +9,7 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     @vite('resources/css/app.css')
 </head>
-<body class="on-pink">
+<body>
     <main class="wrap errorpage">
         <h1>{{ $title }}</h1>
         <p class="lead">{{ $slot }}</p>

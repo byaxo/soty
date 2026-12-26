@@ -14,41 +14,37 @@
         ],
     ];
 @endphp
-<x-layout pink>
-    <section class="hero wrap" data-press data-disc-group>
-        <div class="hero__copy">
-            <h1>¿Cuál es tu canción del año?</h1>
-            <p class="lead">Escríbela y mira cómo queda en el disco. Después haz tu top 5, cuenta por qué y compártelo en tus historias.</p>
-            <div class="hero__form">
-                <div class="field"><label for="press-title">Canción</label><input class="input" id="press-title" data-press-title maxlength="60" autocomplete="off"></div>
-                <div class="field"><label for="press-artist">Artista</label><input class="input" id="press-artist" data-press-artist maxlength="60" autocomplete="off"></div>
-            </div>
-            <div class="actions">
-                <a class="button" href="{{ auth()->check() ? route('panel') : route('register') }}">Crear mi top 5</a>
-                @guest <a href="{{ route('login') }}">Ya tengo cuenta</a> @endguest
-            </div>
-        </div>
-        <div class="hero__disc"><x-disc title="Tu canción" :artist="now()->year" data-text /></div>
-    </section>
-
-    <section class="duo" aria-label="Los dos rankings">
-        <div class="block--cobalto">
-            <h2>Un top 5 para todo el año</h2>
-            <p>Elige tus cinco canciones, ordénalas y escribe una reseña de cada una. Puedes ir cambiándolo hasta que te convenza.</p>
-            <p>Cuando lo tengas, escoge una sola: esa es tu soty, <span lang="en">song of the year</span>. Dedícale una frase.</p>
-        </div>
-        <div class="block--mostaza">
-            <h2>Y otro que solo abre dos días al mes</h2>
-            <p>La sotm, <span lang="en">song of the month</span>, se elige los dos últimos días de cada mes. En {{ $period->monthName() }}, el {{ $period->opensOn()->day }} y el {{ $period->lastDay()->day }}.</p>
-            <ol class="month" aria-hidden="true">
-                @foreach (range(1, $period->lastDay()->day) as $day)
-                    <li @class(['open' => $day >= $period->opensOn()->day])>{{ $day }}</li>
-                @endforeach
-            </ol>
+<x-layout color="#c7b5ff">
+    <section class="stage wrap" data-stage>
+        <h1>¿Cuál es tu canción del año?</h1>
+        <canvas data-question="¿Cuál es tu canción del año?" aria-hidden="true"></canvas>
+        <div class="stage__form">
+            <div class="field"><label for="stage-title">Canción</label><input class="input" id="stage-title" data-stage-title maxlength="60" autocomplete="off"></div>
+            <div class="field"><label for="stage-artist">Artista</label><input class="input" id="stage-artist" data-stage-artist maxlength="60" autocomplete="off"></div>
+            <a class="button" href="{{ auth()->check() ? route('panel') : route('register') }}">Crear mi top 5</a>
         </div>
     </section>
 
-    <section class="block block--papel">
+    <section class="plain block">
+        <div class="wrap duo">
+            <div>
+                <h2>Un top 5 para todo el año</h2>
+                <p>Elige tus cinco canciones, ordénalas y escribe una reseña de cada una. Puedes ir cambiándolo hasta que te convenza.</p>
+                <p>Cuando lo tengas, escoge una sola: esa es tu soty, <span lang="en">song of the year</span>. Dedícale una frase.</p>
+            </div>
+            <div>
+                <h2>Y otro que solo abre dos días al mes</h2>
+                <p>La sotm, <span lang="en">song of the month</span>, se elige los dos últimos días de cada mes. En {{ $period->monthName() }}, el {{ $period->opensOn()->day }} y el {{ $period->lastDay()->day }}.</p>
+                <ol class="days" aria-hidden="true">
+                    @foreach (range(1, $period->lastDay()->day) as $day)
+                        <li @class(['open' => $day >= $period->opensOn()->day])>{{ $day }}</li>
+                    @endforeach
+                </ol>
+            </div>
+        </div>
+    </section>
+
+    <section class="plain">
         <div class="wrap sample" data-stories="{{ json_encode($example) }}">
             <div>
                 <h2>Dos historias listas para Instagram</h2>
@@ -63,7 +59,7 @@
         </div>
     </section>
 
-    <section class="block">
+    <section class="plain block">
         <div class="wrap">
             <h2>Tu cuenta, bien cerrada</h2>
             <div class="facts">
