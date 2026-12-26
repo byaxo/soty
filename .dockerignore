@@ -7,7 +7,6 @@
 .phpunit.cache
 docker-compose.override.yml
 docker/secrets
-datos
 node_modules
 vendor
 public/build
