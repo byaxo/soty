@@ -94,7 +94,7 @@ class OpenCatalogTest extends TestCase
                 ['recording_mbid' => 'no vale', 'recording_name' => 'Falsa', 'artist_credit_name' => 'X'],
             ]),
             'api.listenbrainz.org/1/metadata/*' => Http::response([$known => ['release' => ['caa_id' => 5, 'caa_release_mbid' => self::OTHER]], $id => ['release' => ['caa_release_mbid' => self::COVER]]]),
-            'api.listenbrainz.org/1/popularity/*' => Http::response([['recording_mbid' => $known, 'total_listen_count' => 500], ['recording_mbid' => $id, 'total_listen_count' => null]]),
+            'api.listenbrainz.org/1/popularity/*' => Http::response([['recording_mbid' => $known, 'total_user_count' => 500], ['recording_mbid' => $id, 'total_user_count' => null]]),
         ]);
 
         $this->getJson('/canciones?q=nueva')->assertOk()->assertExactJson(['songs' => [
@@ -116,7 +116,7 @@ class OpenCatalogTest extends TestCase
                 $song($ids[0], 'Golden rara', 'Uno'), $song($ids[1], 'Golden famosa', 'Dos'), $song($ids[2], 'Nada que ver', 'Tres'), ['id' => 'mal'],
             ]]),
             'api.listenbrainz.org/1/metadata/*' => Http::response([]),
-            'api.listenbrainz.org/1/popularity/*' => Http::response([['recording_mbid' => $ids[1], 'total_listen_count' => 9]]),
+            'api.listenbrainz.org/1/popularity/*' => Http::response([['recording_mbid' => $ids[1], 'total_user_count' => 9]]),
         ]);
 
         $this->assertCount(4, $this->titles('golden'));

@@ -161,7 +161,7 @@ class MusicBrainz implements Source
     }
 
     /**
-     * Ordena por escuchas y busca qué disco tiene portada.
+     * Ordena por oyentes y busca qué disco tiene portada.
      *
      * @param  Collection<string, array<string, mixed>>  $found
      * @return list<array{title: mixed, artist: mixed, album: mixed, cover: mixed}>
@@ -171,7 +171,7 @@ class MusicBrainz implements Source
         $ids = $found->keys()->all();
         $details = $this->http()->get('https://api.listenbrainz.org/1/metadata/recording/', ['recording_mbids' => implode(',', $ids), 'inc' => 'release'])->json();
         $listens = collect($this->http()->post('https://api.listenbrainz.org/1/popularity/recording', ['recording_mbids' => $ids])->json())
-            ->mapWithKeys(fn ($row) => [(string) data_get($row, 'recording_mbid') => (int) data_get($row, 'total_listen_count')]);
+            ->mapWithKeys(fn ($row) => [(string) data_get($row, 'recording_mbid') => (int) data_get($row, 'total_user_count')]);
 
         $cover = fn (string $id) => data_get($details, "$id.release.caa_id") ? data_get($details, "$id.release.caa_release_mbid") : null;
 

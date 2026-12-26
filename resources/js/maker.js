@@ -122,7 +122,7 @@ export function wireMaker(root, { wall, paintCovers }) {
         }
         find('tray-text').textContent = `${songs.length} de ${SIZE}`;
         find('tray-text').classList.remove('is-long');
-        Object.assign(find('tray-next'), full ? { hash: '#historias', textContent: 'Ver historias' } : { hash: '#ordena', textContent: 'Ordenar' });
+        Object.assign(find('tray-next'), full ? { hash: '#historias', textContent: 'Historias' } : { hash: '#ordena', textContent: 'Ordenar' });
         wall.set(songs, Math.max(0, draft.winner - 1));
         clearTimeout(timer);
         if (full) {

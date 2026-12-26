@@ -3,7 +3,7 @@
 
 Fuentes abiertas, sin claves ni cuentas:
   - MusicBrainz, "canonical data" (CC0): título, artista, disco e identificadores.
-  - ListenBrainz: cuántas veces se escucha cada canción, su año y qué disco tiene portada.
+  - ListenBrainz: cuánta gente escucha cada canción, su año y qué disco tiene portada.
 
 Uso:  pip install duckdb zstandard
       python3 tools/catalog.py CARPETA_DE_TRABAJO [volcado.tar.zst]
@@ -31,6 +31,7 @@ API = 'https://api.listenbrainz.org/1/'
 OUT = Path(__file__).resolve().parent.parent / 'database/catalog/songs.tsv.gz'
 MAX_SONGS = 220_000    # Las más escuchadas de todo el catálogo...
 BEST_OF = 4            # ...y las mejores de cada artista, aunque no lleguen: así entran los de aquí.
+BEST_OF_SPANISH = 15   # De quien canta en español, más: es lo que más se buscará aquí.
 WORKERS = 3
 
 # Para que la rejilla de éxitos no sea solo música en inglés.
@@ -43,6 +44,11 @@ LATIN = {
 # Mirar los 32 millones de canciones serían demasiadas consultas para un servicio que se mantiene
 # con donaciones. Bastan los artistas con muchas escuchas por canción y los de discografía corta.
 WORTH_IT = "a.listens >= 5000 AND (a.listens >= 5000 * a.songs OR (a.songs <= 120 AND a.listens >= 300 * a.songs))"
+# Quien canta en español tiene menos escuchas en ListenBrainz de las que le tocarían: se le pide
+# menos. Se reconoce por las palabras de sus títulos.
+WORTH_IT += " OR (a.spanish AND a.listens >= 5000 AND a.songs <= 1000 AND a.listens >= 100 * a.songs)"
+SPANISH = r"(?i)\b(que|el|la|los|las|mi|tu|te|con|una|por|no|en|y|de|del)\b"
+OTHERS = r"(?i)\b(the|of|and|you|my|le|les|du|et|é|não|da|do|um|der|die|und|il|di|che)\b"
 VERSIONS = r"(?i)[(\[-].*\b(live|remix|mix|karaoke|instrumental|acoustic|demo|version|edit|take|session|rehearsal|outtake|directo|vivo|commentary|interview)\b"
 
 resume_at = 0.0
@@ -124,10 +130,14 @@ def main(dump):
           lambda ids: [{'id': row['artist_mbid'], 'listens': row['total_listen_count'] or 0} for row in ask('popularity/artist', {'artist_mbids': ids})])
 
     db.execute(f"""CREATE OR REPLACE TABLE candidates AS
-        SELECT id, artist_id, lookup FROM songs WHERE artist NOT LIKE '[%' AND NOT regexp_matches(title, '{VERSIONS}')""")
+        SELECT id, artist_id, lookup, title FROM songs WHERE artist NOT LIKE '[%' AND NOT regexp_matches(title, '{VERSIONS}')""")
     db.execute(f"""CREATE OR REPLACE TABLE candidates AS
-        SELECT c.*, a.listens AS artist_listens FROM candidates c
-        JOIN (SELECT id, listens, songs FROM artist_listens JOIN (SELECT artist_id, count(*) AS songs FROM candidates GROUP BY 1) ON artist_id = id) a
+        SELECT c.id, c.artist_id, c.lookup, a.listens AS artist_listens, a.spanish FROM candidates c
+        JOIN (SELECT id, listens, songs, spanish FROM artist_listens JOIN (
+            SELECT artist_id, count(*) AS songs, avg(es) >= 0.18 AND avg(es) > 1.5 * avg(other) AS spanish FROM (
+                SELECT artist_id, regexp_matches(title, '{SPANISH}')::INT AS es, regexp_matches(title, '{OTHERS}')::INT AS other FROM candidates
+            ) GROUP BY 1
+        ) ON artist_id = id) a
         ON a.id = c.artist_id WHERE {WORTH_IT}""")
 
     fetch(db, 'song_listens', 'id VARCHAR, listens BIGINT',
@@ -146,15 +156,19 @@ def main(dump):
 
     fetch(db, 'details', 'id VARCHAR, cover VARCHAR, year INTEGER, latin INTEGER',
           f"""SELECT id FROM (
-                  SELECT c.id, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best
+                  SELECT c.id, spanish, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best
                   FROM candidates c JOIN song_listens l ON l.id = c.id WHERE listens >= 100
-              ) WHERE (place <= {MAX_SONGS} OR best <= {BEST_OF}) AND id NOT IN (SELECT id FROM details)""", 500,
+              ) WHERE (place <= {MAX_SONGS} OR best <= CASE WHEN spanish THEN {BEST_OF_SPANISH} ELSE {BEST_OF} END) AND id NOT IN (SELECT id FROM details)""", 500,
           lambda ids: list(details(ids)))
 
-    # Agrupadas por artista y disco se comprimen mejor; el orden lo da la columna de escuchas.
-    rows = db.execute("""SELECT s.title, s.artist, s.album, d.cover, d.year, d.latin, l.listens
-        FROM details d JOIN songs s ON s.id = d.id JOIN song_listens l ON l.id = d.id
-        QUALIFY row_number() OVER (PARTITION BY s.lookup ORDER BY l.listens DESC, s.id) = 1
+    # El orden lo dan los oyentes y no las escuchas: hay grupos con pocos oyentes que suman millones.
+    fetch(db, 'song_users', 'id VARCHAR, users BIGINT', 'SELECT id FROM details WHERE id NOT IN (SELECT id FROM song_users) ORDER BY id', 1000,
+          lambda ids: [{'id': row['recording_mbid'], 'users': row['total_user_count'] or 0} for row in ask('popularity/recording', {'recording_mbids': ids})])
+
+    # Agrupadas por artista y disco se comprimen mejor; el orden lo da la columna de oyentes.
+    rows = db.execute("""SELECT s.title, s.artist, s.album, d.cover, d.year, (d.latin = 1 OR coalesce(c.spanish, false))::INT, u.users
+        FROM details d JOIN songs s ON s.id = d.id JOIN song_users u ON u.id = d.id LEFT JOIN candidates c ON c.id = d.id
+        QUALIFY row_number() OVER (PARTITION BY s.lookup ORDER BY u.users DESC, s.id) = 1
         ORDER BY s.artist, s.album, s.title""").fetchall()
     clean = lambda value: '' if value is None else ' '.join(str(value).split())
     OUT.parent.mkdir(parents=True, exist_ok=True)

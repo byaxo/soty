@@ -38,7 +38,7 @@ class SongIndex
         // Cada palabra va entre comillas: nada de lo que se escriba llega como operador de búsqueda.
         $match = '"'.implode('" "', $words).'"*';
 
-        // La fila es el puesto en escuchas, así que este orden no obliga a leer todas las coincidencias.
+        // La fila es el puesto por oyentes, así que este orden no obliga a leer todas las coincidencias.
         return $this->rows('SELECT rowid AS place, title, artist, album, cover FROM songs WHERE songs MATCH ? ORDER BY rowid LIMIT ?', [$match, $limit]);
     }
 
