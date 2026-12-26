@@ -49,7 +49,7 @@ function drawMap(w, h, radius) {
 }
 
 export function wireLenses(elements) {
-    if (!chromium || matchMedia('(prefers-reduced-transparency: reduce)').matches) return;
+    if (!chromium || matchMedia('(prefers-contrast: more)').matches) return;
 
     const defs = node('svg', { width: 0, height: 0, 'aria-hidden': 'true', class: 'lens-defs' });
     document.body.append(defs);
