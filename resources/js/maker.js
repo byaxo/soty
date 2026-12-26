@@ -11,6 +11,7 @@ const SIZE = 5;
 export function wireMaker(root, { wall, paintCovers }) {
     const find = (name) => root.querySelector(`[data-${name}]`);
     const [order, result, slots, tray, trayList, live] = ['order', 'result', 'slots', 'tray', 'tray-list', 'live'].map(find);
+    const undo = find('tray-undo');
     const [dedication, name, input] = ['dedication', 'name', 'tiles-input'].map(find);
     const period = JSON.parse(root.dataset.maker);
     const stories = [...root.querySelectorAll('canvas[data-story]')].map((canvas) => ({ canvas, actions: wireStoryActions(canvas.closest('figure'), canvas) }));
@@ -18,6 +19,13 @@ export function wireMaker(root, { wall, paintCovers }) {
     let timer;
     let painting = 0;
 
+    /** La burbuja sobre la barra. Dura hasta el próximo cambio. */
+    const remark = (message, undoable = false) => {
+        tray.hidden = false;
+        find('tray-note').hidden = false;
+        find('tray-note-text').textContent = message;
+        undo.hidden = !undoable;
+    };
     const placeOf = (song) => draft.songs.findIndex((item) => sameSong(item, song)) + 1;
     const say = (message) => { live.textContent = message; };
 
@@ -38,12 +46,26 @@ export function wireMaker(root, { wall, paintCovers }) {
             say('Ya tienes cinco. Quita una para añadir otra.');
             tray.classList.remove('is-full');
             requestAnimationFrame(() => tray.classList.add('is-full'));
-            find('tray-text').textContent = 'Ya tienes cinco: quita una antes';
-            find('tray-text').classList.add('is-long');
+            remark('Ya tienes cinco. Toca una de abajo para quitarla.');
         } else {
             change([...draft.songs, { title, artist, cover: cover ?? null }]);
             say(`Puesto ${draft.songs.length}: ${title}, de ${artist}.${draft.songs.length === SIZE ? ' Ya tienes las cinco. Ahora ordénalas y elige tu canción del año.' : ''}`);
         }
+    };
+
+    /** Quita desde la barra de abajo. Es fácil tocarla sin querer, así que se puede deshacer. */
+    const drop = (index) => {
+        const before = { songs: draft.songs, winner: draft.winner };
+        const song = draft.songs[index];
+        toggle(song);
+        remark(`Quitada: ${song.title}`, true);
+        undo.onclick = () => {
+            Object.assign(draft, before);
+            update();
+            say(`Vuelve a estar: ${song.title}, puesto ${index + 1}`);
+            trayList.children[index].firstElementChild.focus();
+        };
+        (trayList.children[Math.min(index, draft.songs.length - 1)]?.querySelector('button') ?? undo).focus({ preventScroll: true });
     };
 
     const move = (index, step) => {
@@ -112,16 +134,23 @@ export function wireMaker(root, { wall, paintCovers }) {
             slots.replaceChildren(...songs.map(slotOf));
             trayList.replaceChildren(...Array.from({ length: SIZE }, (_, i) => {
                 const item = document.createElement('li');
-                if (songs[i]?.cover) item.append(Object.assign(new Image(), { src: coverUrl(songs[i].cover, 250), alt: '' }));
-                else item.textContent = i + 1;
-                item.classList.toggle('is-set', Boolean(songs[i]));
+                if (!songs[i]) {
+                    item.textContent = i + 1;
+                    item.ariaHidden = 'true';
+                    return item;
+                }
+                const button = Object.assign(document.createElement('button'), { type: 'button', title: `Quitar ${songs[i].title}` });
+                button.setAttribute('aria-label', `Quitar ${songs[i].title}, puesto ${i + 1}`);
+                button.append(songs[i].cover ? Object.assign(new Image(), { src: coverUrl(songs[i].cover, 250), alt: '' }) : String(i + 1));
+                button.addEventListener('click', () => drop(i));
+                item.append(button);
                 return item;
             }));
             loadFonts(songs.map((song) => song.title).join('')).then(() => paintCovers(slots));
             tiles.refresh();
         }
+        find('tray-note').hidden = true;
         find('tray-text').textContent = `${songs.length} de ${SIZE}`;
-        find('tray-text').classList.remove('is-long');
         Object.assign(find('tray-next'), full ? { hash: '#historias', textContent: 'Historias' } : { hash: '#ordena', textContent: 'Ordenar' });
         wall.set(songs, Math.max(0, draft.winner - 1));
         clearTimeout(timer);

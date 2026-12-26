@@ -77,7 +77,8 @@
 
         <p class="sr-only" aria-live="polite" data-live></p>
         <div class="tray" data-tray hidden>
-            <ol data-tray-list aria-hidden="true"></ol>
+            <div class="tray__note" data-tray-note hidden><span data-tray-note-text></span><button type="button" data-tray-undo>Deshacer</button></div>
+            <ol data-tray-list aria-label="Tus canciones. Toca una para quitarla"></ol>
             <p data-tray-text></p>
             <a class="button button--small" href="#ordena" data-tray-next>Ordenar</a>
         </div>
