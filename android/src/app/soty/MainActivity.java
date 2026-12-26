@@ -8,12 +8,15 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.util.Base64;
 import android.util.Log;
+import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -53,6 +56,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private String site;
     private ValueCallback<Uri[]> picked;
+    private static long lastLoss = -60_000;
+
+    /** La página que había cuando Android cerró el proceso que la pinta. */
+    private String lost;
     /** La página abierta es la nuestra. Sin eso, el puente no hace nada. */
     private volatile boolean ours;
 
@@ -78,13 +85,15 @@ public class MainActivity extends Activity {
             if (isOurs(Uri.parse(url))) new Thread(() -> download(url, URLUtil.guessFileName(url, disposition, type), type)).start();
         });
 
-        if (state == null || web.restoreState(state) == null) web.loadUrl(site);
+        String page = state == null ? null : state.getString("page");
+        if (state == null || page != null || web.restoreState(state) == null) web.loadUrl(page == null ? site : page);
     }
 
     @Override
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
-        web.saveState(state);
+        if (lost == null) web.saveState(state);
+        else state.putString("page", lost);
     }
 
     @Override
@@ -225,6 +234,20 @@ public class MainActivity extends Activity {
         @Override
         public void onPageStarted(WebView view, String url, Bitmap icon) {
             ours = isOurs(Uri.parse(url));
+        }
+
+        /** Con poca memoria, Android puede cerrar la web mientras se está en Instagram. Se vuelve a abrir donde estaba. */
+        @Override
+        public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            lost = ours ? view.getUrl() : site;
+            setContentView(new View(MainActivity.this));
+            view.destroy();
+            // Si vuelve a caer enseguida, el fallo está en el móvil: insistir solo gastaría batería.
+            boolean again = SystemClock.elapsedRealtime() - lastLoss < 10_000;
+            lastLoss = SystemClock.elapsedRealtime();
+            if (again) finish();
+            else recreate();
+            return true;
         }
 
         @Override
