@@ -22,6 +22,12 @@ return [
     'full' => (env('SOTY_SONGS') ?: storage_path('app/songs')).'/todas.sqlite',
     'covers' => env('SOTY_COVERS') ?: storage_path('app/covers'),
 
+    // Número de app de Meta: con él, la app de Android abre Instagram directamente en la historia. Es público.
+    'instagram' => env('INSTAGRAM_APP_ID'),
+
+    // La app de Android que crea «docker compose run --rm android».
+    'apk' => env('SOTY_APK') ?: storage_path('app/soty.apk'),
+
     // Datos que aparecen en los textos legales. Rellénalos antes de publicar.
     'legal' => [
         'owner' => env('SOTY_LEGAL_OWNER') ?: '[nombre del titular]',

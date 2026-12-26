@@ -9,7 +9,7 @@ class PublicPagesTest extends TestCase
 {
     public function test_public_pages_load_with_security_headers(): void
     {
-        foreach (['/', '/crear', '/login', '/register', '/recuperar', '/terminos', '/seguridad'] as $url) {
+        foreach (['/', '/crear', '/login', '/register', '/recuperar', '/terminos', '/seguridad', '/app'] as $url) {
             $response = $this->get($url)->assertOk()
                 ->assertHeader('X-Frame-Options', 'DENY')
                 ->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -23,7 +23,7 @@ class PublicPagesTest extends TestCase
 
     public function test_pages_have_no_inline_code_that_the_policy_would_block(): void
     {
-        foreach (['/', '/crear', '/login', '/register', '/terminos', '/seguridad', '/no-existe'] as $url) {
+        foreach (['/', '/crear', '/login', '/register', '/terminos', '/seguridad', '/app', '/no-existe'] as $url) {
             $html = $this->get($url)->getContent();
             $this->assertDoesNotMatchRegularExpression('/<style|<script(?![^>]*\bsrc=)|\sstyle=|\son[a-z]+=/i', $html, $url);
         }
@@ -53,6 +53,39 @@ class PublicPagesTest extends TestCase
         $this->actingAs(User::factory()->create());
         $this->get('/crear')->assertRedirect('/panel');
         $this->get('/')->assertSee(route('rankings.edit', 2026));
+    }
+
+    public function test_the_android_app_is_offered_only_once_it_has_been_created(): void
+    {
+        config(['soty.apk' => $apk = tempnam(sys_get_temp_dir(), 'apk').'-no']);
+        $this->get('/app')->assertOk()->assertDontSee('Descargar la app')->assertSee('Añadir a pantalla de inicio');
+        $this->get('/app/soty.apk')->assertNotFound();
+        $this->get('/crear')->assertDontSee('data-app-offer', false);
+
+        file_put_contents($apk, 'app');
+        $this->get('/app')->assertSee(route('app.download'));
+        $this->get('/crear')->assertSee('data-app-offer', false);
+        $this->get('/app/soty.apk')->assertOk()->assertDownload('soty.apk')
+            ->assertHeader('Content-Type', 'application/vnd.android.package-archive')
+            ->assertHeader('Cache-Control', 'private');
+        unlink($apk);
+    }
+
+    public function test_the_story_button_carries_the_meta_app_id(): void
+    {
+        config(['soty.instagram' => '123456789012345']);
+        $this->get('/crear')->assertSee('data-post="123456789012345"', false)->assertSee('Subir a story');
+    }
+
+    public function test_it_can_be_installed_from_the_browser(): void
+    {
+        $response = $this->get('/')->assertSee('/manifest.webmanifest');
+        $this->assertStringContainsString("manifest-src 'self'", $response->headers->get('Content-Security-Policy'));
+        $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($manifest['icons'] as $icon) {
+            [$width, $height] = getimagesize(public_path($icon['src']));
+            $this->assertSame($icon['sizes'], "{$width}x{$height}");
+        }
     }
 
     public function test_private_pages_are_never_cached(): void

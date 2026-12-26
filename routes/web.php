@@ -11,6 +11,13 @@ Route::view('/', 'home')->name('home');
 Route::view('/crear', 'create')->middleware('guest')->name('create');
 Route::view('/terminos', 'legal.terms')->name('terms');
 Route::view('/seguridad', 'legal.security')->name('security');
+Route::view('/app', 'phone')->name('app');
+Route::get('/app/soty.apk', function () {
+    abort_unless(is_file(config('soty.apk')), 404);
+
+    // Privada: va con la cookie de sesión, y un proxy no debe repartirla.
+    return response()->download(config('soty.apk'), 'soty.apk', ['Content-Type' => 'application/vnd.android.package-archive'])->setPrivate();
+})->middleware('throttle:covers')->name('app.download');
 
 Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::class)->group(function () {
     Route::get('/panel', 'index')->name('panel');

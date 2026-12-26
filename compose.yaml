@@ -57,7 +57,9 @@ services:
       SOTY_CATALOG: ${SOTY_CATALOG:-abierto}
       SOTY_COVERS: /srv/covers
       SOTY_SONGS: /srv/songs
+      SOTY_APK: /srv/apk/soty.apk
       SOTY_AGENT: ${SOTY_AGENT:-}
+      INSTAGRAM_APP_ID: ${INSTAGRAM_APP_ID:-}
       SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID:-}
       SPOTIFY_MARKET: ${SPOTIFY_MARKET:-ES}
       SOTY_LEGAL_OWNER: ${SOTY_LEGAL_OWNER:-}
@@ -67,6 +69,7 @@ services:
     volumes:
       - covers:/srv/covers
       - songs:/srv/songs
+      - apk:/srv/apk:ro
     tmpfs:
       - /tmp
       - /srv/soty/storage:uid=82,gid=82,mode=0700
@@ -97,6 +100,23 @@ services:
     mem_limit: 512m
     pids_limit: 100
 
+  # No se queda en marcha. Crea la app de Android:  docker compose run --rm android
+  android:
+    <<: *hardening
+    profiles: [android]
+    restart: "no"
+    build: ./android
+    image: soty-android
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - android_key:/clave
+      - apk:/srv/apk
+    tmpfs: [/tmp]
+    network_mode: none
+    mem_limit: 1536m
+    pids_limit: 200
+
 networks:
   front:
   back:
@@ -106,6 +126,8 @@ volumes:
   db_data:
   covers:
   songs:
+  apk:
+  android_key:
   caddy_data:
   caddy_config:
 

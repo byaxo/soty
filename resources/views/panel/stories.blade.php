@@ -12,7 +12,8 @@
         <x-steps :period="$period" :ranking="$ranking" :step="3" />
         <div class="page-head">
             <h1>Tus historias</h1>
-            <p class="lead">En el móvil, pulsa Compartir y elige Instagram. En el ordenador, descarga la imagen y súbela desde la app.</p>
+            <p class="lead">En el móvil, pulsa «Subir a story» en la que quieras y se abre Instagram. En el ordenador, descarga la imagen y súbela desde la app.</p>
+            <x-app-offer />
         </div>
         <div class="story-pair" data-stories="{{ json_encode($story) }}">
             <x-story kind="top" title="Tu top 5" :filename="'soty-top5-'.$period->key().'.png'" />

@@ -30,3 +30,4 @@ Thumbs.db
 /database/catalog/*.sqlite*
 /storage/app/covers
 /storage/app/songs
+/storage/app/soty.apk

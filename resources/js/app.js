@@ -4,6 +4,7 @@ import { wireLenses } from './lens.js';
 import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
 import { wireMaker } from './maker.js';
+import { saveFile } from './phone.js';
 import { paintStory, wireStoryActions } from './stories.js';
 import { wireSearch } from './search.js';
 import { sameSong, wireTiles } from './tiles.js';
@@ -329,11 +330,10 @@ if (code) {
         () => { copy.textContent = 'Copiado'; say('Código copiado.'); },
         () => say('No se ha podido copiar. Selecciónalo a mano.'),
     ));
-    code.querySelector('[data-code-save]').addEventListener('click', () => {
-        const url = URL.createObjectURL(new Blob([`Código de recuperación de soty (${location.host}): ${code.dataset.code}\n`], { type: 'text/plain' }));
-        Object.assign(document.createElement('a'), { href: url, download: 'soty-codigo-de-recuperacion.txt' }).click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-        say('Archivo guardado.');
+    code.querySelector('[data-code-save]').addEventListener('click', async () => {
+        const text = `Código de recuperación de soty (${location.host}): ${code.dataset.code}\n`;
+        const saved = await saveFile(new File([text], 'soty-codigo-de-recuperacion.txt', { type: 'text/plain' }));
+        say(saved ? 'Archivo guardado.' : 'No se ha podido guardar. Cópialo a mano.');
     });
     code.hidden = false;
 }

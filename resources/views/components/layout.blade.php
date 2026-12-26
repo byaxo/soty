@@ -8,6 +8,8 @@
     <meta name="description" content="{{ $description ?? 'Haz el top 5 de tus canciones del año, elige la favorita y compártelo en dos historias de Instagram.' }}">
     <meta name="theme-color" content="#2400a9">
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/icon-180.png">
+    <link rel="manifest" href="/manifest.webmanifest">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body @class(['app' => auth()->check()])>
@@ -40,6 +42,7 @@
         {{ $slot }}
     </main>
     <footer class="foot">
+        <a href="{{ route('app') }}"><x-icon name="phone" />soty en el móvil</a>
         <a href="{{ route('security') }}"><x-icon name="shield" />Seguridad</a>
         <a href="{{ route('terms') }}"><x-icon name="page" />Términos y condiciones</a>
         @auth

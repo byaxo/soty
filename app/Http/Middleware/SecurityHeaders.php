@@ -56,6 +56,7 @@ class SecurityHeaders
             "font-src {$self}{$dev}",
             "img-src {$self} data: blob:",
             "connect-src {$self}{$dev}",
+            "manifest-src {$self}",
             "form-action {$self}",
             "base-uri 'none'",
             "frame-ancestors 'none'",

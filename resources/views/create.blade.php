@@ -62,7 +62,8 @@
         <section class="sheet" id="historias" aria-labelledby="historias-titulo" tabindex="-1" data-result hidden>
             <div class="page-head">
                 <h2 id="historias-titulo">Tus historias</h2>
-                <p>En el móvil, pulsa Compartir y elige Instagram. En el ordenador, descarga la imagen y súbela desde la app.</p>
+                <p>En el móvil, pulsa «Subir a story» en la que quieras y se abre Instagram. En el ordenador, descarga la imagen y súbela desde la app.</p>
+                <x-app-offer />
             </div>
             <div class="story-pair">
                 <x-story :level="3" kind="top" title="Tu top 5" :filename="'soty-top5-'.$year->key().'.png'" />

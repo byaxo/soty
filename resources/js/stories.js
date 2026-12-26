@@ -1,5 +1,6 @@
 import { artOf, loadArt, spotifyUrl } from './art.js';
 import { paintGlass } from './glass.js';
+import { canPostStory, postStory, saveFile } from './phone.js';
 import { assignStyles, bodyBlock, bodyText, fillBlock, loadFonts, paintArt, paintBand, paintCover, paintGradient, spareStyle } from './type.js';
 
 const W = 1080;
@@ -131,26 +132,23 @@ export function describeStory(kind, { songs, period, winner: position, dedicatio
 
 /** Botones de una historia. `refresh(data)` los activa con lo último que se ha pintado; `pause()`, mientras cambia. */
 export function wireStoryActions(figure, canvas) {
-    const [download, share, describe] = ['download', 'share', 'describe'].map((name) => figure.querySelector(`[data-${name}]`));
+    const [download, post, describe] = ['download', 'post', 'describe'].map((name) => figure.querySelector(`[data-${name}]`));
     const status = figure.querySelector('[data-story-status]');
     let file = null;
     let text = '';
 
-    download.addEventListener('click', () => {
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(file);
-        link.download = file.name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-        status.textContent = 'Imagen descargada.';
+    download.addEventListener('click', async () => {
+        status.textContent = await saveFile(file) ? 'Imagen descargada.' : 'No se ha podido guardar la imagen. Prueba otra vez.';
     });
-    share.addEventListener('click', () => navigator.share({ files: [file] }).catch(() => {}));
+    post.addEventListener('click', async () => {
+        status.textContent = await postStory(file, post.dataset.post) ? '' : 'No se ha podido abrir Instagram. Descarga la imagen y súbela desde allí.';
+    });
     describe.addEventListener('click', () => navigator.clipboard.writeText(text).then(
         () => { status.textContent = 'Texto copiado. Pégalo junto a la imagen para quien no pueda verla.'; },
         () => { status.textContent = text; },
     ));
 
-    const pause = () => { download.disabled = share.disabled = true; };
+    const pause = () => { download.disabled = post.disabled = true; };
     const refresh = (data) => {
         text = describeStory(canvas.dataset.story, data);
         canvas.setAttribute('aria-label', `Historia. ${text}`);
@@ -158,8 +156,8 @@ export function wireStoryActions(figure, canvas) {
         // La imagen se prepara antes de pulsar: al compartir, el navegador no deja esperar.
         canvas.toBlob((blob) => {
             file = new File([blob], canvas.dataset.filename, { type: 'image/png' });
-            download.disabled = share.disabled = false;
-            share.hidden = !navigator.canShare?.({ files: [file] });
+            download.disabled = post.disabled = false;
+            post.hidden = !canPostStory(file);
         }, 'image/png');
     };
     return { refresh, pause };

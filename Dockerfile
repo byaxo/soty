@@ -36,8 +36,9 @@ COPY --from=assets /app/public/build ./public/build
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && php artisan package:discover --ansi \
     && php artisan catalog:build \
-    && mkdir /srv/covers /srv/songs \
-    && chown -R www-data:www-data storage bootstrap/cache /srv/covers /srv/songs
+    && mkdir /srv/covers /srv/songs /srv/apk \
+    && chown -R www-data:www-data storage bootstrap/cache /srv/covers /srv/songs \
+    && chown 1000:1000 /srv/apk
 USER www-data
 ENTRYPOINT ["soty-entrypoint"]
 CMD ["php-fpm"]

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.soty">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="34" />
+    <!-- El único permiso. La app no puede ver tus fotos, tus contactos ni tu ubicación. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <queries>
+        <package android:name="com.instagram.android" />
+    </queries>
+    <application
+        android:label="soty"
+        android:icon="@mipmap/icon"
+        android:theme="@style/Soty"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name=".StoryProvider"
+            android:authorities="app.soty.historias"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

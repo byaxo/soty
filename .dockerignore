@@ -22,3 +22,4 @@ README.md
 database/catalog/*.sqlite*
 storage/app/covers
 tools
+android

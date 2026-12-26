@@ -87,6 +87,44 @@ Los datos son libres; las portadas, no: son de sus discográficas y artistas, ve
 
 Al cambiar de catálogo, los rankings guardados conservan títulos y textos, pero no las portadas del anterior.
 
+## Subir a Instagram
+
+Cada historia tiene un botón «Subir a story». Instagram solo deja que abra una historia ya montada una app instalada, no una web, así que hay dos caminos:
+
+| Desde | Qué pasa al pulsarlo |
+| --- | --- |
+| La app de Android | Se abre Instagram con la imagen puesta en la historia |
+| El navegador del móvil, Android o iPhone | Se abre el menú de compartir con la imagen: Instagram y, dentro, la historia |
+| El ordenador | El botón no sale; se descarga la imagen |
+
+La web también se instala desde el navegador («Añadir a pantalla de inicio»). Una app de iPhone que abra la historia directamente exigiría la cuenta de desarrollador de Apple, que es de pago.
+
+### Crear la app de Android
+
+Es la misma web en su propia ventana, más ese botón. Se crea en tu servidor, sin Android Studio y sin Play Store, y solo pide permiso de internet. Con `DOMAIN` puesto en `.env` y la web en marcha:
+
+```sh
+docker compose run --rm --build android
+```
+
+Desde ese momento se descarga en `https://tudominio.com/app`. Hace falta Android 10 o posterior y que la web tenga un certificado válido (el autofirmado no sirve). Como la app enseña tu web, los cambios de la web llegan solos: solo hay que repetir la orden si cambia el dominio o la carpeta `android/`.
+
+La primera vez se genera la clave que firma la app. Guarda una copia fuera de la Raspberry, porque sin ella quien ya la tenga instalada no podrá actualizarla:
+
+```sh
+docker compose run --rm -T android tar -c -C /clave . > clave-android.tar
+```
+
+### Ir directo a la historia
+
+Instagram pide que la app se identifique con un número de app de Meta. Es gratis:
+
+1. Entra en <https://developers.facebook.com/apps> y crea una app.
+2. Copia su identificador («App ID») en `INSTAGRAM_APP_ID`, en `.env`.
+3. `docker compose up -d`. No hay que volver a crear la app de Android.
+
+No es una clave: es público y no da acceso a nada. Sin él todo funciona igual, pero Instagram pregunta antes si la imagen va a una historia, a un mensaje o al perfil.
+
 ## Desarrollo sin Docker
 
 Hace falta PHP 8.3 o superior, Composer y Node 22.
@@ -117,6 +155,7 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 | Navegador | CSP sin `unsafe-inline` ni terceros, `frame-ancestors 'none'`, HSTS, `nosniff` |
 | Buscador | Se busca en el propio servidor. Las portadas solo se piden con identificadores validados y a servidores conocidos, y se comprueba que sean JPEG |
 | Portadas propias | Solo JPEG de hasta 200 KB y 1000 px, comprobados en el servidor; van cifradas a la base de datos, sin tocar el disco, y las de otra persona no existen |
+| App de Android | Solo permiso de internet; solo navega por tu dominio y por HTTPS; el puente con el móvil solo guarda archivos y abre Instagram; presta cada imagen a una sola app |
 | Contenedores | Sin root, sistema de ficheros de solo lectura, sin *capabilities*, `no-new-privileges`, límites de memoria y procesos |
 | Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
 | Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
@@ -137,6 +176,7 @@ El objetivo es WCAG 2.2 AA. Todo se maneja con teclado, los cambios se anuncian 
 - `resources/js/maker.js`, `tiles.js` y `draft.js`: el recorrido sin cuenta, la rejilla de portadas y lo que se guarda en el navegador.
 - `resources/js/cover.js` y `OwnCoverController.php`: las portadas que pone cada persona.
 - `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).
+- `resources/js/phone.js` y `android/`: «Subir a story», desde el navegador y desde la app.
 
 ## Licencia
 
