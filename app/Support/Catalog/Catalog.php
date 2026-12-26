@@ -31,6 +31,12 @@ class Catalog
 
     private const RESULTS = 12;
 
+    /** Cuántas añade cada «Ver más». */
+    private const PAGE = 48;
+
+    /** De las propias, las que se ordenan por parecido con lo buscado. El resto va por oyentes. */
+    public const SORTED = 400;
+
     private const DEEP_RESULTS = 48;
 
     private const POPULAR = 24;
@@ -55,10 +61,39 @@ class Catalog
         return $this->remember(
             $this->source->isOpen() ? null : hash('sha256', Str::lower(Str::squish($query))),
             fn () => $this->source->tracks(Str::lower(Str::squish($query)), $deep),
-            fn (Collection $songs) => $songs
-                ->when(! preg_match(self::VERSIONS, $query), fn ($songs) => $songs->sortBy(fn (array $song) => preg_match(self::VERSIONS, $song['title'])))
-                ->take($deep ? self::DEEP_RESULTS : self::RESULTS),
+            fn (Collection $songs) => $this->originalsFirst($songs, $query)->take($deep ? self::DEEP_RESULTS : self::RESULTS),
         );
+    }
+
+    /**
+     * Las siguientes del catálogo propio: así se puede recorrer entera la discografía de alguien.
+     *
+     * @param  int  $page  la 0 es la de search()
+     * @return list<array{title: string, artist: string, album: string, cover: ?string}>
+     */
+    public function more(string $query, int $page): array
+    {
+        $query = Str::lower(Str::squish($query));
+        $total = 0;
+
+        $songs = $this->remember(null, fn () => $this->source->local($query, self::SORTED), function (Collection $songs) use ($query, $page, &$total) {
+            $total = $songs->count();
+
+            return $this->originalsFirst($songs, $query)->slice(self::RESULTS + ($page - 1) * self::PAGE, self::PAGE);
+        });
+
+        if ($songs !== [] || $total === 0) {
+            return $songs;
+        }
+        $later = $page - 1 - (int) ceil(max(0, $total - self::RESULTS) / self::PAGE);
+
+        return $this->remember(null, fn () => $this->source->local($query, self::PAGE, self::SORTED + $later * self::PAGE), fn (Collection $songs) => $songs);
+    }
+
+    /** Los remixes, directos y versiones van detrás, salvo que se busquen. */
+    private function originalsFirst(Collection $songs, string $query): Collection
+    {
+        return preg_match(self::VERSIONS, $query) ? $songs : $songs->sortBy(fn (array $song) => preg_match(self::VERSIONS, $song['title']));
     }
 
     /**

@@ -79,7 +79,7 @@ class CatalogTest extends TestCase
         ]])]);
 
         $response = $this->actingAs($this->user)->getJson('/canciones?q=potra')->assertOk();
-        $response->assertExactJson(['songs' => [
+        $response->assertExactJson(['more' => false, 'songs' => [
             ['title' => 'Potra Salvaje', 'artist' => 'Isabel Aaiún', 'album' => 'Un disco', 'cover' => self::COVER],
             ['title' => 'Otra', 'artist' => 'Isabel Aaiún', 'album' => 'Un disco', 'cover' => null],
         ]]);

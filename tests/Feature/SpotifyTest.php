@@ -57,7 +57,7 @@ class SpotifyTest extends TestCase
     {
         $this->fake(['api.spotify.com/v1/search*' => Http::response(['tracks' => ['items' => [$this->track(), null, $this->track('no-vale')]]])]);
 
-        $this->getJson('/canciones?q=karol')->assertOk()->assertExactJson(['songs' => [
+        $this->getJson('/canciones?q=karol')->assertOk()->assertExactJson(['more' => false, 'songs' => [
             ['title' => 'Si Antes Te Hubiera Conocido', 'artist' => 'KAROL G, Otra', 'album' => 'Un disco', 'cover' => self::ID],
         ]]);
         $this->getJson('/canciones?q=karol g')->assertOk();

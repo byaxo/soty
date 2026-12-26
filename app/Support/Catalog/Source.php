@@ -27,6 +27,13 @@ interface Source
     public function tracks(string $query, bool $deep = false): ?array;
 
     /**
+     * Solo las del catálogo propio, sin salir de este servidor. Vacío si no tiene.
+     *
+     * @return list<array{title: mixed, artist: mixed, album: mixed, cover: mixed}>
+     */
+    public function local(string $query, int $limit, int $from = 0): array;
+
+    /**
      * Éxitos para empezar, con la misma forma que tracks(). Vacío si el servicio no lo ofrece.
      *
      * @return list<array{title: mixed, artist: mixed, album: mixed, cover: mixed}>|null

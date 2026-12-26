@@ -63,6 +63,11 @@ class Spotify implements Source
         }, array_values(array_filter($tracks))) : null;
     }
 
+    public function local(string $query, int $limit, int $from = 0): array
+    {
+        return [];
+    }
+
     public function popular(): array
     {
         // Spotify no deja leer sus listas de éxitos con las claves de la web.

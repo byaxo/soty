@@ -48,7 +48,7 @@ class MusicBrainz implements Source
 
     public function tracks(string $query, bool $deep = false): ?array
     {
-        $songs = $this->sort($this->index->search($query, 400), $query);
+        $songs = $this->local($query, Catalog::SORTED);
 
         if (! $deep && count($songs) >= self::ENOUGH) {
             return $songs;
@@ -69,6 +69,11 @@ class MusicBrainz implements Source
 
         // Lo que ya se veía se queda arriba y en su sitio.
         return $online === null && $songs === [] ? null : [...array_slice($songs, 0, self::SEEN), ...$online ?? [], ...array_slice($songs, self::SEEN)];
+    }
+
+    public function local(string $query, int $limit, int $from = 0): array
+    {
+        return $this->sort($this->index->search($query, $limit, $from), $query);
     }
 
     public function popular(): array

@@ -34,6 +34,24 @@ export function wireTiles(root, { pick, picked = () => 0, input = null, limit = 
         button.querySelector('.tile__place').textContent = place || '';
     });
 
+    const tile = (song) => {
+        // Sin portada, o si no llega, el título hace de portada.
+        const blank = element('span', { className: 'tile__blank', ariaHidden: 'true', textContent: song.title });
+        const cover = song.cover ? element('img', { alt: '', width: 250, height: 250, loading: 'lazy', decoding: 'async', src: `/portadas/${song.cover}/250` }) : blank;
+        cover.addEventListener('error', () => {
+            // Sin imagen, que al elegirla ofrezca poner una.
+            song.cover = null;
+            cover.replaceWith(blank);
+        });
+        const button = element('button', { type: 'button', className: 'tile' },
+            cover,
+            element('span', { className: 'tile__place', ariaHidden: 'true' }),
+            element('strong', { textContent: song.title }),
+            element('small', { textContent: song.artist }));
+        button.addEventListener('click', () => { pick(song); refresh(); });
+        return element('li', {}, button);
+    };
+
     const show = (found, name, message = '') => {
         songs = found;
         title.textContent = name;
@@ -41,23 +59,7 @@ export function wireTiles(root, { pick, picked = () => 0, input = null, limit = 
         if (more) more.hidden = true;
         note.textContent = found.length ? `Canciones y portadas de ${source}` : message;
         if (found.some(spotifyUrl)) note.replaceChildren('Canciones y portadas de ', element('img', { src: '/spotify-black.svg', alt: source, width: 77, height: 21 }));
-        list.replaceChildren(...found.map((song) => {
-            // Sin portada, o si no llega, el título hace de portada.
-            const blank = element('span', { className: 'tile__blank', ariaHidden: 'true', textContent: song.title });
-            const cover = song.cover ? element('img', { alt: '', width: 250, height: 250, loading: 'lazy', decoding: 'async', src: `/portadas/${song.cover}/250` }) : blank;
-            cover.addEventListener('error', () => {
-                // Sin imagen, que al elegirla ofrezca poner una.
-                song.cover = null;
-                cover.replaceWith(blank);
-            });
-            const button = element('button', { type: 'button', className: 'tile' },
-                cover,
-                element('span', { className: 'tile__place', ariaHidden: 'true' }),
-                element('strong', { textContent: song.title }),
-                element('small', { textContent: song.artist }));
-            button.addEventListener('click', () => { pick(song); refresh(); });
-            return element('li', {}, button);
-        }));
+        list.replaceChildren(...found.map(tile));
         if (custom && input.value.trim().length > 1) {
             const button = element('button', { type: 'button', className: 'tile tile--new' },
                 element('span', { className: 'tile__blank', ariaHidden: 'true', textContent: '+' }),
@@ -76,14 +78,14 @@ export function wireTiles(root, { pick, picked = () => 0, input = null, limit = 
         const { signal } = request;
         const response = await fetch(url, { signal, headers: { Accept: 'application/json' } });
         if (!response.ok) throw new Error(String(response.status));
-        const { songs: found } = await response.json();
+        const { songs: found, more: left = false } = await response.json();
         signal.throwIfAborted();
-        return found;
+        return { found, left };
     };
 
     const home = async () => {
         try {
-            hits ??= (await get(popular)).slice(0, limit);
+            hits ??= (await get(popular)).found.slice(0, limit);
             if (hits.length) show(hits, heading);
             else root.hidden = true;
         } catch (error) {
@@ -102,9 +104,12 @@ export function wireTiles(root, { pick, picked = () => 0, input = null, limit = 
             more.textContent = status.textContent = 'Buscando en todo el catálogo…';
         }
         try {
-            const found = await get(`${search}?q=${encodeURIComponent(query)}${deep ? '&todo=1' : ''}`);
+            const { found, left } = await get(`${search}?q=${encodeURIComponent(query)}${deep ? '&todo=1' : ''}`);
             const count = found.length === 1 ? '1 canción encontrada' : `${found.length} canciones encontradas`;
             show(found, 'Resultados', found.length ? count : 'No la encontramos. Puedes crearla tú.');
+            page = 0;
+            shown = query;
+            offer(left);
             if (more) more.hidden = deep;
             // El botón desaparece: el foco pasa a la primera canción nueva.
             if (deep) list.children[Math.min(before, found.length - 1)]?.firstElementChild.focus({ preventScroll: true });
@@ -115,12 +120,40 @@ export function wireTiles(root, { pick, picked = () => 0, input = null, limit = 
         } finally {
             if (deep) {
                 more.disabled = false;
-                more.textContent = moreText;
+                offer(false);
             }
         }
     };
-    const moreText = more?.textContent;
-    more?.addEventListener('click', () => find(true));
+    // El botón enseña primero lo que queda en el catálogo propio y, al acabarse, ofrece buscar en todo.
+    const everything = more?.textContent;
+    let page = 0;
+    let shown = '';
+    const offer = (left) => {
+        if (!more) return;
+        more.textContent = left ? 'Ver más' : everything;
+        more.dataset.next = left ? page + 1 : '';
+    };
+    const next = async () => {
+        more.disabled = true;
+        try {
+            const { found, left } = await get(`${search}?q=${encodeURIComponent(shown)}&pagina=${page + 1}`);
+            const fresh = found.filter((song) => !songs.some((other) => sameSong(song, other)));
+            const items = fresh.map(tile);
+            // Detrás de las que ya había y delante de «Crear la mía».
+            list.children[songs.length - 1].after(...items);
+            songs = [...songs, ...fresh];
+            page++;
+            refresh();
+            offer(left);
+            status.textContent = `${fresh.length} canciones más`;
+            items[0]?.firstElementChild.focus({ preventScroll: true });
+        } catch (error) {
+            if (error.name !== 'AbortError') status.textContent = note.textContent = 'El buscador no responde. Prueba otra vez en un momento.';
+        } finally {
+            more.disabled = false;
+        }
+    };
+    more?.addEventListener('click', () => (more.dataset.next ? next() : find(true)));
 
     input?.addEventListener('input', () => {
         clearTimeout(timer);

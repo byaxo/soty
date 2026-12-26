@@ -27,7 +27,7 @@ class SongIndex
      *
      * @return list<array{title: string, artist: string, album: string, cover: ?string, place: int}>
      */
-    public function search(string $query, int $limit): array
+    public function search(string $query, int $limit, int $from = 0): array
     {
         $words = self::words($query);
 
@@ -39,7 +39,7 @@ class SongIndex
         $match = '"'.implode('" "', $words).'"*';
 
         // La fila es el puesto por oyentes, así que este orden no obliga a leer todas las coincidencias.
-        return $this->rows('SELECT rowid AS place, title, artist, album, cover FROM songs WHERE songs MATCH ? ORDER BY rowid LIMIT ?', [$match, $limit]);
+        return $this->rows('SELECT rowid AS place, title, artist, album, cover FROM songs WHERE songs MATCH ? ORDER BY rowid LIMIT ? OFFSET ?', [$match, $limit, $from]);
     }
 
     /**

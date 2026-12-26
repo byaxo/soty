@@ -73,6 +73,32 @@ class OpenCatalogTest extends TestCase
         $this->assertSame(['Berghain', 'La perla', 'Rosalia'], $this->titles('rosalia'));
     }
 
+    public function test_a_whole_discography_can_be_browsed_page_by_page(): void
+    {
+        Http::fake();
+        $lines = array_map(fn (int $i) => implode("\t", ["Tema $i".($i % 5 ? '' : ' (remix)'), 'Skrillex', 'Disco', '', 2012, 0, 5000 - $i]), range(1, 600));
+        File::put("$this->folder/songs.tsv.gz", gzencode(implode("\n", $lines)."\n"));
+        $this->app->make(SongIndex::class)->build("$this->folder/songs.tsv.gz");
+
+        $first = $this->getJson('/canciones?q=skrillex')->assertJsonPath('more', true)->json('songs');
+        $this->assertCount(12, $first);
+        $this->assertSame([], preg_grep('/remix/', array_column($first, 'title')));
+
+        $titles = array_column($first, 'title');
+        for ($page = 1, $more = true; $more; $page++) {
+            $response = $this->getJson("/canciones?q=skrillex&pagina=$page")->assertOk();
+            $this->assertNotEmpty($response->json('songs'));
+            array_push($titles, ...array_column($response->json('songs'), 'title'));
+            $more = $response->json('more');
+        }
+        $this->assertCount(600, $titles);
+        $this->assertCount(600, array_unique($titles));
+
+        $this->getJson('/canciones?q=skrillex&pagina=99')->assertExactJson(['more' => false, 'songs' => []]);
+        $this->getJson('/canciones?q=skrillex&pagina=-1')->assertUnprocessable();
+        Http::assertNothingSent();
+    }
+
     public function test_what_is_typed_is_never_read_as_a_search_operator(): void
     {
         Http::fake(['labs.api.listenbrainz.org/*' => Http::response([])]);
@@ -97,7 +123,7 @@ class OpenCatalogTest extends TestCase
             'api.listenbrainz.org/1/popularity/*' => Http::response([['recording_mbid' => $known, 'total_user_count' => 500], ['recording_mbid' => $id, 'total_user_count' => null]]),
         ]);
 
-        $this->getJson('/canciones?q=nueva')->assertOk()->assertExactJson(['songs' => [
+        $this->getJson('/canciones?q=nueva')->assertOk()->assertExactJson(['more' => false, 'songs' => [
             ['title' => 'Nueva', 'artist' => 'Alguien', 'album' => 'Dos', 'cover' => self::OTHER],
             ['title' => 'Nueva (versión rara)', 'artist' => 'Nadie', 'album' => 'Uno', 'cover' => null],
         ]]);

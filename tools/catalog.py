@@ -15,11 +15,13 @@ cortar y repetir: sigue por donde iba. Al terminar: php artisan catalog:build
 import gzip
 import io
 import json
+import re
 import sys
 import tarfile
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -33,6 +35,13 @@ MAX_SONGS = 220_000    # Las más escuchadas de todo el catálogo...
 BEST_OF = 4            # ...y las mejores de cada artista, aunque no lleguen: así entran los de aquí.
 BEST_OF_SPANISH = 15   # De quien canta en español, más: es lo que más se buscará aquí.
 WORKERS = 3
+
+# De estos, la discografía entera: también remixes, directos, colaboraciones y rarezas. Lo que el
+# volcado aún no traiga se pide a MusicBrainz.
+FAVOURITES = [
+    'Skrillex', 'ISOxo', 'Knock2', 'ISOKNOCK', 'The Prodigy', 'Queens of the Stone Age', 'Kanye West',
+    'Jack Ü', 'Dog Blood', '¥$', 'KIDS SEE GHOSTS',
+]
 
 # Para que la rejilla de éxitos no sea solo música en inglés.
 LATIN = {
@@ -49,6 +58,8 @@ WORTH_IT = "a.listens >= 5000 AND (a.listens >= 5000 * a.songs OR (a.songs <= 12
 WORTH_IT += " OR (a.spanish AND a.listens >= 5000 AND a.songs <= 1000 AND a.listens >= 100 * a.songs)"
 SPANISH = r"(?i)\b(que|el|la|los|las|mi|tu|te|con|una|por|no|en|y|de|del)\b"
 OTHERS = r"(?i)\b(the|of|and|you|my|le|les|du|et|é|não|da|do|um|der|die|und|il|di|che)\b"
+# Los nombres también cuentan cuando firman con más gente. «Ye» es Kanye West, y hay que afinar más.
+CREDITED = '(?i:(^|[^\\p{L}\\p{N}])(' + '|'.join(map(re.escape, FAVOURITES)) + r')($|[^\p{L}\p{N}]))|(^|, |& |feat\. |[x×] )Ye($|,| &| feat)'
 VERSIONS = r"(?i)[(\[-].*\b(live|remix|mix|karaoke|instrumental|acoustic|demo|version|edit|take|session|rehearsal|outtake|directo|vivo|commentary|interview)\b"
 
 resume_at = 0.0
@@ -119,6 +130,53 @@ def load(db, dump):
     csv.unlink()
 
 
+def discography(artist):
+    """Todas las canciones que MusicBrainz tiene de un artista. Admite una consulta por segundo."""
+    offset, total = 0, 1
+    while offset < total:
+        query = urllib.parse.urlencode({'query': f'arid:{artist}', 'fmt': 'json', 'limit': 100, 'offset': offset})
+        for attempt in range(40):
+            time.sleep(1.1)
+            try:
+                with urllib.request.urlopen(urllib.request.Request(f'https://musicbrainz.org/ws/2/recording?{query}', headers={'User-Agent': 'soty-catalog/1.0'}), timeout=30) as response:
+                    page = json.load(response)
+                    break
+            except (OSError, ValueError):
+                continue
+        else:
+            raise SystemExit('MusicBrainz no responde')
+        total, offset = page['count'], offset + 100
+        for song in page['recordings']:
+            if not song.get('video'):
+                yield {'id': song['id'], 'title': song['title'], 'artist': ''.join(c['name'] + c.get('joinphrase', '') for c in song['artist-credit']),
+                       'album': (song.get('releases') or [{}])[0].get('title') or song['title'], 'artist_id': artist}
+
+
+def favourites(db):
+    """Apunta qué canciones son de los artistas elegidos y añade las que falten."""
+    if db.execute("SELECT 1 FROM duckdb_tables() WHERE table_name = 'favourites'").fetchone():
+        return
+    plain = lambda column: f"regexp_replace(lower(strip_accents({column})), '[^\\p{{L}}\\p{{N}}$]', '', 'g')"
+    artists = [row[0] for row in db.execute('''SELECT arg_max(artist_id, n) FROM (
+        SELECT lower(artist) AS name, artist_id, count(*) AS n FROM songs WHERE lower(artist) IN (SELECT lower(unnest(?))) GROUP BY 1, 2
+    ) GROUP BY name''', [FAVOURITES]).fetchall()]
+    path = work / 'batch.json'
+    found = []
+    for artist in artists:
+        found += discography(artist)
+        print('  discografías:', len(found), time.strftime('%H:%M:%S'), flush=True)
+    path.write_text('\n'.join(json.dumps(song) for song in found))
+    db.execute('BEGIN')
+    db.execute(f"""INSERT INTO songs (id, title, artist, album, artist_id, lookup)
+        SELECT id, title, artist, album, artist_id, 'mb:' || {plain('artist')} || '|' || {plain('title')} FROM read_json('{path}', format='newline_delimited', columns={{id: 'VARCHAR', title: 'VARCHAR', artist: 'VARCHAR', album: 'VARCHAR', artist_id: 'VARCHAR'}}) n
+        WHERE id NOT IN (SELECT id FROM songs) AND {plain('artist')} || '|' || {plain('title')} NOT IN (
+            SELECT {plain('artist')} || '|' || {plain('title')} FROM songs WHERE artist_id IN (SELECT unnest(?)) OR regexp_matches(artist, ?))
+        QUALIFY row_number() OVER (PARTITION BY {plain('artist')}, {plain('title')} ORDER BY id) = 1""", [artists, CREDITED])
+    db.execute('CREATE TABLE favourites AS SELECT id FROM songs WHERE artist_id IN (SELECT unnest(?)) OR regexp_matches(artist, ?)', [artists, CREDITED])
+    db.execute('COMMIT')
+    print('favoritos:', db.execute("SELECT count(*), count(*) FILTER (WHERE lookup LIKE 'mb:%') FROM favourites JOIN songs USING (id)").fetchone(), flush=True)
+
+
 def main(dump):
     db = duckdb.connect(str(work / 'catalog.duckdb'))
     if not db.execute("SELECT 1 FROM duckdb_tables() WHERE table_name = 'songs'").fetchone():
@@ -129,6 +187,7 @@ def main(dump):
           'SELECT artist_id FROM songs WHERE artist_id NOT IN (SELECT id FROM artist_listens) GROUP BY 1 HAVING count(*) > 1 ORDER BY 1', 1000,
           lambda ids: [{'id': row['artist_mbid'], 'listens': row['total_listen_count'] or 0} for row in ask('popularity/artist', {'artist_mbids': ids})])
 
+    favourites(db)
     db.execute(f"""CREATE OR REPLACE TABLE candidates AS
         SELECT id, artist_id, lookup, title FROM songs WHERE artist NOT LIKE '[%' AND NOT regexp_matches(title, '{VERSIONS}')""")
     db.execute(f"""CREATE OR REPLACE TABLE candidates AS
@@ -139,6 +198,8 @@ def main(dump):
             ) GROUP BY 1
         ) ON artist_id = id) a
         ON a.id = c.artist_id WHERE {WORTH_IT}""")
+    db.execute('''INSERT INTO candidates SELECT id, artist_id, lookup, 0, false FROM songs
+        WHERE id IN (SELECT id FROM favourites) AND id NOT IN (SELECT id FROM candidates)''')
 
     fetch(db, 'song_listens', 'id VARCHAR, listens BIGINT',
           'SELECT id FROM candidates WHERE id NOT IN (SELECT id FROM song_listens) ORDER BY artist_listens DESC, id', 1000,
@@ -156,9 +217,9 @@ def main(dump):
 
     fetch(db, 'details', 'id VARCHAR, cover VARCHAR, year INTEGER, latin INTEGER',
           f"""SELECT id FROM (
-                  SELECT c.id, spanish, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best
-                  FROM candidates c JOIN song_listens l ON l.id = c.id WHERE listens >= 100
-              ) WHERE (place <= {MAX_SONGS} OR best <= CASE WHEN spanish THEN {BEST_OF_SPANISH} ELSE {BEST_OF} END) AND id NOT IN (SELECT id FROM details)""", 500,
+                  SELECT c.id, spanish, row_number() OVER (ORDER BY listens DESC, c.id) AS place, row_number() OVER (PARTITION BY artist_id ORDER BY listens DESC, c.id) AS best, listens, c.id IN (SELECT id FROM favourites) AS favourite
+                  FROM candidates c JOIN song_listens l ON l.id = c.id WHERE listens >= 100 OR c.id IN (SELECT id FROM favourites)
+              ) WHERE (favourite OR place <= {MAX_SONGS} OR best <= CASE WHEN spanish THEN {BEST_OF_SPANISH} ELSE {BEST_OF} END) AND id NOT IN (SELECT id FROM details)""", 500,
           lambda ids: list(details(ids)))
 
     # El orden lo dan los oyentes y no las escuchas: hay grupos con pocos oyentes que suman millones.

@@ -57,6 +57,7 @@ docker compose exec -T db sh -c 'PGPASSWORD=$(cat /run/secrets/db_password) pg_d
 Todo sale de proyectos abiertos, sin claves, sin cuentas y sin tope de usuarios:
 
 - **Canciones**: las más escuchadas de [MusicBrainz](https://musicbrainz.org), que es de dominio público (CC0), ordenadas por oyentes de [ListenBrainz](https://listenbrainz.org). Van dentro del repositorio (`database/catalog/songs.tsv.gz`) y se buscan en tu servidor, al instante y sin internet.
+- **Discografías enteras** de Skrillex, ISOxo, Knock2, ISOKNOCK, The Prodigy, Queens of the Stone Age y Kanye West, con remixes, directos y colaboraciones. La lista está en `FAVOURITES`, en `tools/catalog.py`. Con «Ver más» se recorren enteras.
 - **Lo que no esté**: las canciones nuevas, raras o mal escritas se preguntan a ListenBrainz en el momento.
 - **Todo lo demás**: el botón «Buscar en todo el catálogo» mira en MusicBrainz entero, unos 32 millones de canciones. Tarda dos o tres segundos. MusicBrainz admite una consulta por segundo para toda la web, y agradece que `SOTY_AGENT` lleve un contacto.
 - **Portadas**: del [Cover Art Archive](https://coverartarchive.org). Se descargan la primera vez que alguien las ve y se guardan, hasta 1 GB.

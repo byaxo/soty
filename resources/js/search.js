@@ -27,6 +27,8 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
     let active = -1;
     let timer;
     let request;
+    let page = 0;
+    let left = false;
 
     const open = (visible) => {
         popup.hidden = !visible;
@@ -53,8 +55,8 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
     };
 
     const choose = (index) => {
-        // La última fila no es una canción: amplía la búsqueda.
-        if (index === songs.length) return search(true);
+        // La última fila no es una canción: enseña más o amplía la búsqueda.
+        if (index === songs.length) return left ? search(page + 1) : search(0, true);
         close();
         pick(songs[index]);
     };
@@ -68,7 +70,7 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
                 element('strong', { textContent: song.title }),
                 element('small', { textContent: song.album && song.album !== song.title ? `${song.artist}, en ${song.album}` : song.artist })));
         }));
-        if (deeper) list.append(element('li', { id: `${id}-${songs.length}`, role: 'option', className: 'results__more', textContent: '¿No es ninguna? Buscar en todo el catálogo' }));
+        if (deeper) list.append(element('li', { id: `${id}-${songs.length}`, role: 'option', className: 'results__more', textContent: left ? 'Ver más' : '¿No es ninguna? Buscar en todo el catálogo' }));
         note.textContent = message;
         // El logo de Spotify ya dice su nombre.
         if (songs.length && source === 'Spotify') note.replaceChildren('Resultados de ', element('img', { src: '/spotify-black.svg', alt: source, width: 77, height: 21 }));
@@ -78,20 +80,22 @@ export function wireSearch(input, { search: endpoint, source }, pick) {
         open(true);
     };
 
-    // `deep`: entre los millones de canciones de MusicBrainz, que tarda unos segundos.
-    const search = async (deep = false) => {
-        if (deep) {
-            list.lastElementChild.textContent = note.textContent = 'Buscando en todo el catálogo…';
-        }
+    // `from`: qué página del catálogo propio. `deep`: entre los millones de canciones de MusicBrainz, que tarda unos segundos.
+    const search = async (from = 0, deep = false) => {
+        if (deep) list.lastElementChild.textContent = note.textContent = 'Buscando en todo el catálogo…';
         request?.abort();
         request = new AbortController();
         const { signal } = request;
         try {
-            const response = await fetch(`${endpoint}?q=${encodeURIComponent(input.value.trim())}${deep ? '&todo=1' : ''}`, { signal, headers: { Accept: 'application/json' } });
+            const response = await fetch(`${endpoint}?q=${encodeURIComponent(input.value.trim())}${deep ? '&todo=1' : ''}${from ? `&pagina=${from}` : ''}`, { signal, headers: { Accept: 'application/json' } });
             if (!response.ok) throw new Error(String(response.status));
-            const { songs: found } = await response.json();
+            const { songs: added, more = false } = await response.json();
             if (signal.aborted) return;
+            const before = from ? songs.length : 0;
+            const found = from ? [...songs, ...added] : added;
+            [page, left] = [from, more];
             show(found, found.length ? `Resultados de ${source}` : 'No la encontramos. Puedes escribirla a mano.', !deep && source === 'MusicBrainz');
+            if (from) mark(before);
         } catch {
             if (!signal.aborted) show([], 'El buscador no responde. Puedes escribirla a mano.');
         }

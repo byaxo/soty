@@ -36,6 +36,11 @@ class Deezer implements Source
         return $this->get('search', ['q' => $query, 'limit' => 25]);
     }
 
+    public function local(string $query, int $limit, int $from = 0): array
+    {
+        return [];
+    }
+
     public function popular(): ?array
     {
         $lists = array_filter(array_map(fn (int $id) => $this->get("playlist/$id/tracks", ['limit' => 20]), self::HITS));
