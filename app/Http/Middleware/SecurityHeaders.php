@@ -28,11 +28,12 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
         }
 
-        // Nada personal debe quedar en la caché del navegador ni en la de un proxy.
-        if ($request->hasSession() && $request->user()) {
+        if ($request->routeIs('covers.show') && $response->isOk()) {
             // Las portadas son públicas: una hora en el navegador evita pedirlas en cada página.
-            $cacheable = $request->routeIs('covers.show') && $response->isOk();
-            $response->headers->set('Cache-Control', $cacheable ? 'private, max-age=3600' : 'no-store, private');
+            $response->headers->set('Cache-Control', 'private, max-age=3600');
+        } elseif ($request->hasSession() && $request->user()) {
+            // Nada personal debe quedar en la caché del navegador ni en la de un proxy.
+            $response->headers->set('Cache-Control', 'no-store, private');
         }
 
         return $response;

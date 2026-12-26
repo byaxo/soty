@@ -29,7 +29,7 @@
             <a class="wordmark" href="{{ route('home') }}"><x-wordmark /></a>
             <nav aria-label="Principal">
                 <a href="{{ route('login') }}">Entrar</a>
-                <a class="button button--small" href="{{ route('register') }}">Crear cuenta</a>
+                <a class="button button--small" href="{{ route('create') }}" @if (request()->routeIs('create')) aria-current="page" @endif>Crear top 5</a>
             </nav>
         </header>
     @endauth

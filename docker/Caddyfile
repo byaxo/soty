@@ -4,6 +4,9 @@
 	https_port 8443
 	servers {
 		protocols h1 h2
+		# Solo cuentan si hay un proxy delante (ver docker/single.sh).
+		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
+		client_ip_headers {$CLIENT_IP_HEADERS:X-Forwarded-For}
 		timeouts {
 			read_body 10s
 			read_header 5s
@@ -35,8 +38,11 @@
 	@hidden path */.*
 	respond @hidden 404
 
-	php_fastcgi app:9000 {
+	php_fastcgi {$PHP_UPSTREAM:app:9000} {
 		root /srv/soty/public
+		# A PHP solo se llega por HTTPS, lo termine Caddy o el proxy del alojamiento.
+		env HTTPS on
+		env REMOTE_ADDR {client_ip}
 		header_down -X-Powered-By
 	}
 	file_server

@@ -48,6 +48,12 @@ class Spotify implements Source
         }, array_values(array_filter($tracks))) : null;
     }
 
+    public function popular(): array
+    {
+        // Spotify no deja leer sus listas de éxitos con las claves de la web.
+        return [];
+    }
+
     public function owns(string $cover): bool
     {
         return (bool) preg_match(self::TRACK, $cover);

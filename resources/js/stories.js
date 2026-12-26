@@ -122,27 +122,45 @@ export async function paintStory(canvas, data) {
     (canvas.dataset.story === 'winner' ? winner : topFive)(canvas.getContext('2d'), data);
 }
 
-/** Botones de compartir y descargar de una historia ya pintada. */
+/** La historia en palabras, para quien no puede ver la imagen. */
+export function describeStory(kind, { songs, period, winner: position, dedication }) {
+    const line = ({ title, artist }) => `${title}, de ${artist}`;
+    if (kind === 'top') return `Mi top 5 de ${period.short}: ${songs.map((song, i) => `${i + 1}. ${line(song)}`).join('; ')}.`;
+    return `Mi canción de ${period.short}: ${line(songs[position - 1])}.${dedication ? ` «${dedication}»` : ''}`;
+}
+
+/** Botones de una historia. `refresh(data)` los activa con lo último que se ha pintado; `pause()`, mientras cambia. */
 export function wireStoryActions(figure, canvas) {
-    const name = canvas.dataset.filename;
-    const download = figure.querySelector('[data-download]');
-    const share = figure.querySelector('[data-share]');
+    const [download, share, describe] = ['download', 'share', 'describe'].map((name) => figure.querySelector(`[data-${name}]`));
+    const status = figure.querySelector('[data-story-status]');
+    let file = null;
+    let text = '';
 
-    canvas.toBlob((blob) => {
-        const file = new File([blob], name, { type: 'image/png' });
+    download.addEventListener('click', () => {
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(file);
+        link.download = file.name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+        status.textContent = 'Imagen descargada.';
+    });
+    share.addEventListener('click', () => navigator.share({ files: [file] }).catch(() => {}));
+    describe.addEventListener('click', () => navigator.clipboard.writeText(text).then(
+        () => { status.textContent = 'Texto copiado. Pégalo junto a la imagen para quien no pueda verla.'; },
+        () => { status.textContent = text; },
+    ));
 
-        download.addEventListener('click', () => {
-            const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
-            link.download = name;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
-        });
-        download.disabled = false;
-
-        if (navigator.canShare?.({ files: [file] })) {
-            share.hidden = false;
-            share.addEventListener('click', () => navigator.share({ files: [file] }).catch(() => {}));
-        }
-    }, 'image/png');
+    const pause = () => { download.disabled = share.disabled = true; };
+    const refresh = (data) => {
+        text = describeStory(canvas.dataset.story, data);
+        canvas.setAttribute('aria-label', `Historia. ${text}`);
+        describe.hidden = !navigator.clipboard;
+        // La imagen se prepara antes de pulsar: al compartir, el navegador no deja esperar.
+        canvas.toBlob((blob) => {
+            file = new File([blob], canvas.dataset.filename, { type: 'image/png' });
+            download.disabled = share.disabled = false;
+            share.hidden = !navigator.canShare?.({ files: [file] });
+        }, 'image/png');
+    };
+    return { refresh, pause };
 }

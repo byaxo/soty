@@ -144,6 +144,14 @@ class SpotifyTest extends TestCase
         $this->get('/terminos')->assertSee('https://www.spotify.com')->assertDontSee('Deezer');
     }
 
+    public function test_there_are_no_hits_with_spotify_and_nothing_is_asked(): void
+    {
+        Http::fake();
+
+        $this->getJson('/canciones/populares')->assertOk()->assertExactJson(['songs' => []]);
+        Http::assertNothingSent();
+    }
+
     public function test_without_keys_the_catalog_is_deezer_and_shows_no_spotify_brand(): void
     {
         config(['services.spotify.secret' => '']);

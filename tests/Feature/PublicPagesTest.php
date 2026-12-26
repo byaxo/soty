@@ -9,7 +9,7 @@ class PublicPagesTest extends TestCase
 {
     public function test_public_pages_load_with_security_headers(): void
     {
-        foreach (['/', '/login', '/register', '/forgot-password', '/terminos', '/seguridad'] as $url) {
+        foreach (['/', '/crear', '/login', '/register', '/forgot-password', '/terminos', '/seguridad'] as $url) {
             $response = $this->get($url)->assertOk()
                 ->assertHeader('X-Frame-Options', 'DENY')
                 ->assertHeader('X-Content-Type-Options', 'nosniff');
@@ -23,7 +23,7 @@ class PublicPagesTest extends TestCase
 
     public function test_pages_have_no_inline_code_that_the_policy_would_block(): void
     {
-        foreach (['/', '/login', '/register', '/terminos', '/seguridad', '/no-existe'] as $url) {
+        foreach (['/', '/crear', '/login', '/register', '/terminos', '/seguridad', '/no-existe'] as $url) {
             $html = $this->get($url)->getContent();
             $this->assertDoesNotMatchRegularExpression('/<style|<script(?![^>]*\bsrc=)|\sstyle=|\son[a-z]+=/i', $html, $url);
         }
@@ -39,6 +39,20 @@ class PublicPagesTest extends TestCase
     {
         $this->get('https://soty.example/')->assertHeader('Strict-Transport-Security');
         $this->get('http://soty.example/')->assertHeaderMissing('Strict-Transport-Security');
+    }
+
+    public function test_the_top_5_can_be_made_without_an_account(): void
+    {
+        $this->at('2026-12-15 12:00');
+
+        $this->get('/')->assertSee(route('create'));
+        $this->get('/crear')->assertOk()->assertSee('Tu top 5 de 2026')->assertSee('No hace falta cuenta');
+        $this->assertDatabaseCount('rankings', 0);
+
+        // Con cuenta, el mismo recorrido se hace en el panel, donde se guarda.
+        $this->actingAs(User::factory()->create());
+        $this->get('/crear')->assertRedirect('/panel');
+        $this->get('/')->assertSee(route('rankings.edit', 2026));
     }
 
     public function test_private_pages_are_never_cached(): void

@@ -35,6 +35,7 @@ COPY --from=assets /app/public/build ./public/build
 RUN mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && php artisan package:discover --ansi \
     && chown -R www-data:www-data storage bootstrap/cache
+ENV PHP_MAX_CHILDREN=12
 USER www-data
 ENTRYPOINT ["soty-entrypoint"]
 CMD ["php-fpm"]
@@ -50,4 +51,14 @@ COPY docker/Caddyfile /etc/caddy/Caddyfile
 COPY --from=app /srv/soty/public /srv/soty/public
 USER 1000:1000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=10s \
+    CMD wget -q -O /dev/null http://127.0.0.1:2020/ || exit 1
+
+# --- Todo en uno, para alojamientos que ejecutan un único contenedor (Render) --
+FROM app AS single
+COPY --from=web /usr/bin/caddy /usr/bin/caddy
+COPY docker/Caddyfile /etc/caddy/Caddyfile
+COPY --chmod=755 docker/single.sh /usr/local/bin/soty-single
+ENV PHP_MAX_CHILDREN=5 XDG_DATA_HOME=/tmp XDG_CONFIG_HOME=/tmp
+CMD ["soty-single"]
+HEALTHCHECK --interval=15s --timeout=3s --start-period=30s \
     CMD wget -q -O /dev/null http://127.0.0.1:2020/ || exit 1

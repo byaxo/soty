@@ -35,6 +35,7 @@
                         <tr><td>Nombre, correo y zona horaria</td><td>Tu cuenta, tu firma en las historias y las fechas del ranking mensual</td><td>Hasta que borres la cuenta</td></tr>
                         <tr><td>Huella de la contraseña y clave del segundo paso</td><td>Comprobar que eres tú</td><td>Hasta que borres la cuenta</td></tr>
                         <tr><td>Rankings, reseñas y dedicatorias</td><td>Mostrártelos y crear tus historias</td><td>Hasta que borres la cuenta</td></tr>
+                        <tr><td>El top 5 que haces sin cuenta</td><td>Que sigas donde lo dejaste. No sale de tu navegador</td><td>Hasta que lo borres con «Empezar de nuevo»</td></tr>
                         <tr><td>Lo que escribes en el buscador</td><td>Encontrar la canción en {{ $source }}, sin decirle quién la busca</td><td>Un día, sin relacionarlo contigo</td></tr>
                         <tr><td>IP y navegador de cada sesión</td><td>Mantener y proteger la sesión</td><td>Hasta que salgas o poco después de que caduque</td></tr>
                     </tbody>

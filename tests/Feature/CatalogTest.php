@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -27,11 +28,43 @@ class CatalogTest extends TestCase
         return ['title' => $title, 'artist' => ['name' => $artist], 'album' => ['title' => 'Un disco', 'md5_image' => $cover]];
     }
 
-    public function test_search_and_covers_require_login(): void
+    public function test_visitors_can_search_and_see_covers_without_an_account(): void
     {
-        $this->get('/canciones?q=potra')->assertRedirect('/login');
-        $this->get('/portadas/'.self::COVER.'/500')->assertRedirect('/login');
-        Http::assertNothingSent();
+        Http::fake([
+            'api.deezer.com/search*' => Http::response(['data' => [$this->track('Potra Salvaje')]]),
+            'cdn-images.dzcdn.net/*' => Http::response(self::JPEG),
+        ]);
+
+        $this->getJson('/canciones?q=potra')->assertOk()->assertJsonPath('songs.0.title', 'Potra Salvaje');
+        $cover = $this->get('/portadas/'.self::COVER.'/250')->assertOk();
+        $this->assertStringContainsString('max-age=3600', $cover->headers->get('Cache-Control'));
+    }
+
+    public function test_visitors_are_limited_by_address(): void
+    {
+        Http::fake(['api.deezer.com/*' => Http::response(['data' => []])]);
+
+        foreach (range(1, 60) as $i) {
+            $this->getJson('/canciones?q=potra')->assertOk();
+        }
+        $this->getJson('/canciones?q=potra')->assertTooManyRequests();
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.7'])->getJson('/canciones?q=potra')->assertOk();
+    }
+
+    public function test_hits_alternate_both_lists_and_survive_if_one_fails(): void
+    {
+        $fuego = Http::response(['data' => [$this->track('A1'), $this->track('A2'), $this->track('Sin portada', cover: null)]]);
+        Http::fake([
+            'api.deezer.com/playlist/178699142/*' => $fuego,
+            'api.deezer.com/playlist/13650084141/*' => Http::sequence()
+                ->push(['data' => [$this->track('B1'), $this->track('B2')]])->push(['error' => ['code' => 4]]),
+        ]);
+
+        $titles = fn () => array_column($this->getJson('/canciones/populares')->assertOk()->json('songs'), 'title');
+        $this->assertSame(['A1', 'B1', 'A2', 'B2'], $titles());
+
+        Cache::flush();
+        $this->assertSame(['A1', 'A2'], $titles());
     }
 
     public function test_search_returns_clean_unique_songs_and_is_cached(): void

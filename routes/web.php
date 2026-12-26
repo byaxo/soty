@@ -6,6 +6,7 @@ use App\Http\Controllers\RankingController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
+Route::view('/crear', 'create')->middleware('guest')->name('create');
 Route::view('/terminos', 'legal.terms')->name('terms');
 Route::view('/seguridad', 'legal.security')->name('security');
 
@@ -18,8 +19,10 @@ Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::
     Route::get('/panel/{period}/historias', 'stories')->name('rankings.stories');
 });
 
-Route::middleware('auth')->controller(CatalogController::class)->group(function () {
+// Abierto a visitantes: elegir canciones no pide cuenta. Los límites van por cuenta o por IP.
+Route::controller(CatalogController::class)->group(function () {
     Route::get('/canciones', 'search')->middleware('throttle:search')->name('songs.search');
+    Route::get('/canciones/populares', 'popular')->middleware('throttle:search')->name('songs.popular');
     Route::get('/portadas/{cover}/{size}', 'cover')->middleware('throttle:covers')
         ->where(['cover' => '[0-9A-Za-z]{22}|[0-9a-f]{32}', 'size' => '250|500|1000'])->name('covers.show');
 });

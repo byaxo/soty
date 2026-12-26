@@ -7,6 +7,10 @@
         'shield' => 'M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6zM8.8 12l2.3 2.3 4.2-4.6',
         'page' => 'M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5M9 13h6.5M9 16.5h6.5',
         'exit' => 'M14 4H5.5v16H14M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5',
+        'search' => 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM15.5 15.5l5 5',
+        'up' => 'M12 20V4.5M5 11.5l7-7 7 7',
+        'down' => 'M12 4v15.5M5 12.5l7 7 7-7',
+        'close' => 'M5.5 5.5l13 13M18.5 5.5l-13 13',
     ];
 @endphp
 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ $paths[$name] }}"/></svg>

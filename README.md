@@ -1,6 +1,6 @@
 # soty
 
-*Song of the year.* Haz el top 5 de tus canciones del año, escribe una reseña de cada una, elige la favorita, dedícale una frase y crea dos historias de Instagram. Los dos últimos días de cada mes se abre además un top 5 mensual: la *sotm*.
+*Song of the year.* Haz el top 5 de tus canciones del año, escribe una reseña de cada una, elige la favorita, dedícale una frase y crea dos historias de Instagram. No hace falta cuenta: en `/crear` cualquiera lo hace en su navegador. Con cuenta se guarda y, los dos últimos días de cada mes, se abre además un top 5 mensual: la *sotm*.
 
 Laravel 13, Blade y JavaScript sin framework. PostgreSQL, PHP-FPM y Caddy en Docker.
 
@@ -32,7 +32,21 @@ Lo que piden sus [condiciones](https://developer.spotify.com/terms), su [políti
 - No se puede cobrar por funciones que dependan de Spotify, ni usar «Wrapped» en el nombre.
 - Una imagen no puede llevar un enlace. Al publicar la historia, añade el *sticker* de enlace a la canción.
 
-### Publicarlo en un servidor
+### Publicarlo en Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/byaxo/soty)
+
+`render.yaml` crea la web y su base de datos en Fráncfort, con HTTPS. El repositorio es privado, así que Render te pedirá permiso para leerlo. Pregunta también el titular y el contacto que salen en los términos.
+
+El plan gratuito sirve para probar, no para quedarse:
+
+- La web se duerme tras 15 minutos sin visitas y tarda cerca de un minuto en despertar.
+- **La base de datos gratuita caduca a los 30 días** y, con ella, las cuentas y la propia web. Antes, cambia el plan de `soty-db` a uno de pago.
+- No puede enviar correo por SMTP: sin el plan de pago nadie puede recuperar su contraseña.
+
+Copia `APP_KEY` desde el panel de Render a un lugar seguro. Si usas tu propio dominio, añade `APP_URL=https://tudominio.com`.
+
+### Publicarlo en un servidor propio
 
 1. Apunta el dominio al servidor y abre los puertos 80 y 443.
 2. En `.env`: `DOMAIN=tudominio.com` y `BIND=0.0.0.0`. Caddy obtiene y renueva el certificado solo.
@@ -80,6 +94,10 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 | Base de datos | Red interna sin puertos publicados ni salida a internet; la web usa un rol sin privilegios |
 | Claves | Ficheros en `docker/secrets/`, fuera de Git y de las imágenes |
 
+## Accesibilidad
+
+El objetivo es WCAG 2.2 AA. Todo se maneja con teclado, los cambios se anuncian a los lectores de pantalla, y cada historia se puede copiar como texto. La web se adapta a 320 px de ancho (zoom del 400 %), a los colores del sistema y a quien pide menos movimiento, menos transparencia o más contraste. Al tocar el diseño, recuerda que las herramientas automáticas no miden el contraste a través del vidrio.
+
 ## Dónde está cada cosa
 
 - `app/Support/Period.php`: cuándo se puede editar cada ranking.
@@ -88,4 +106,5 @@ La explicación para el público está en `/seguridad`. El resumen técnico:
 - `resources/js/art.js`: carga las portadas y saca de ellas los colores del fondo.
 - `resources/js/glass.js` y `lens.js`: el vidrio de las historias (WebGL) y el de la web (CSS, con refracción solo en Chromium).
 - `resources/js/search.js` y `app/Support/Catalog/`: el buscador de canciones. `Spotify.php` y `Deezer.php` son los dos catálogos posibles.
+- `resources/js/maker.js`, `tiles.js` y `draft.js`: el recorrido sin cuenta, la rejilla de portadas y lo que se guarda en el navegador.
 - `resources/js/stories.js`: el dibujo de las dos historias (1080 × 1920).

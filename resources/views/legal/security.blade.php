@@ -28,6 +28,9 @@
                 <li>Volvemos a pedir la contraseña antes de tocar el segundo paso, descargar tus datos o borrar la cuenta.</li>
             </ul>
 
+            <h2>Si no tienes cuenta</h2>
+            <p>El top 5 que haces sin cuenta se guarda solo en tu navegador, no en nuestro servidor. Quien use el mismo navegador puede verlo: bórralo con «Empezar de nuevo» si el equipo no es tuyo. Si después creas una cuenta, tú decides si lo guardas en ella.</p>
+
             <h2>Lo que escribes</h2>
             <p>Las reseñas y las dedicatorias se cifran con AES-256 antes de guardarse. Los títulos, los artistas, tu nombre y tu correo se guardan sin ese cifrado adicional, porque la web los necesita para funcionar.</p>
             <p>Tus rankings solo se ven con tu cuenta. Las historias se dibujan en tu navegador: la imagen no pasa por nuestro servidor y solo se comparte si tú lo haces.</p>

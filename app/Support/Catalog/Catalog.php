@@ -2,9 +2,13 @@
 
 namespace App\Support\Catalog;
 
+use Closure;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Lottery;
 use Illuminate\Support\Str;
 
 /**
@@ -23,7 +27,9 @@ class Catalog
     /** Versiones que casi nunca son la que se busca, salvo que se pidan. */
     private const VERSIONS = '/remix|live|vivo|directo|karaoke|instrumental|acoustic|acústic|sped|slowed|cover|tribut/iu';
 
-    private const RESULTS = 8;
+    private const RESULTS = 12;
+
+    private const POPULAR = 24;
 
     private const MAX_COVER_BYTES = 2_000_000;
 
@@ -39,14 +45,41 @@ class Catalog
      */
     public function search(string $query): ?array
     {
-        $key = 'catalog:'.$this->name().':'.hash('sha256', Str::lower(Str::squish($query)));
+        return $this->remember(
+            hash('sha256', Str::lower(Str::squish($query))),
+            fn () => $this->source->tracks($query),
+            fn (Collection $songs) => $songs
+                ->when(! preg_match(self::VERSIONS, $query), fn ($songs) => $songs->sortBy(fn (array $song) => preg_match(self::VERSIONS, $song['title'])))
+                ->take(self::RESULTS),
+        );
+    }
+
+    /**
+     * Éxitos para empezar, para elegir tocando portadas. Aquí todas necesitan la suya.
+     *
+     * @return list<array{title: string, artist: string, album: string, cover: string}>|null
+     */
+    public function popular(): ?array
+    {
+        return $this->remember('popular', $this->source->popular(...), fn (Collection $songs) => $songs->whereNotNull('cover')->take(self::POPULAR));
+    }
+
+    /**
+     * Pide canciones al servicio, las limpia y las guarda un día. Los fallos no se guardan.
+     *
+     * @param  Closure(): ?array  $fetch
+     * @param  Closure(Collection): Collection  $choose
+     */
+    private function remember(string $key, Closure $fetch, Closure $choose): ?array
+    {
+        $key = 'catalog:'.$this->name().':'.$key;
 
         if (is_array($cached = Cache::get($key))) {
             return $cached;
         }
 
         try {
-            $tracks = $this->source->tracks($query);
+            $tracks = $fetch();
         } catch (ConnectionException) {
             return null;
         }
@@ -55,7 +88,7 @@ class Catalog
             return null;
         }
 
-        $songs = collect($tracks)
+        $songs = $choose(collect($tracks)
             ->map(fn (array $track) => [
                 'title' => $this->text($track['title']),
                 'artist' => $this->text($track['artist']),
@@ -63,11 +96,11 @@ class Catalog
                 'cover' => is_string($track['cover']) && $this->source->owns($track['cover']) ? $track['cover'] : null,
             ])
             ->filter(fn (array $song) => $song['title'] !== '' && $song['artist'] !== '')
-            ->unique(fn (array $song) => Str::lower($song['title'].'|'.$song['artist']))
-            ->when(! preg_match(self::VERSIONS, $query), fn ($songs) => $songs->sortBy(fn (array $song) => preg_match(self::VERSIONS, $song['title'])))
-            ->take(self::RESULTS)->values()->all();
+            ->unique(fn (array $song) => Str::lower($song['title'].'|'.$song['artist'])))
+            ->values()->all();
 
         Cache::put($key, $songs, now()->addDay());
+        $this->sweep();
 
         return $songs;
     }
@@ -92,6 +125,14 @@ class Catalog
         $image = $response?->ok() ? $response->body() : '';
 
         return str_starts_with($image, "\xFF\xD8\xFF") && strlen($image) <= self::MAX_COVER_BYTES ? $image : null;
+    }
+
+    /** Las búsquedas son públicas: de vez en cuando se borran las caducadas para que la tabla no crezca sin fin. */
+    private function sweep(): void
+    {
+        if (config('cache.default') === 'database') {
+            Lottery::odds(1, 100)->winner(fn () => DB::table(config('cache.stores.database.table'))->where('expiration', '<=', now()->getTimestamp())->delete())->choose();
+        }
     }
 
     private function text(mixed $value): string

@@ -12,8 +12,18 @@ class CatalogController extends Controller
     public function search(Request $request, Catalog $catalog): JsonResponse
     {
         $query = $request->validate(['q' => ['required', 'string', 'min:2', 'max:120']])['q'];
-        $songs = $catalog->search($query);
 
+        return $this->songs($catalog->search($query));
+    }
+
+    public function popular(Catalog $catalog): JsonResponse
+    {
+        return $this->songs($catalog->popular());
+    }
+
+    /** @param list<array<string, ?string>>|null $songs */
+    private function songs(?array $songs): JsonResponse
+    {
         return $songs === null
             ? response()->json(['message' => 'El buscador no responde.'], 503)
             : response()->json(['songs' => $songs]);

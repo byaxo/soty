@@ -1,8 +1,11 @@
 import { loadArt, spotifyUrl } from './art.js';
 import { wireLenses } from './lens.js';
 import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
+import { clearDraft, readDraft, saveDraft } from './draft.js';
+import { wireMaker } from './maker.js';
 import { paintStory, wireStoryActions } from './stories.js';
 import { wireSearch } from './search.js';
+import { sameSong, wireTiles } from './tiles.js';
 import { createWall } from './wall.js';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -67,37 +70,65 @@ addEventListener('resize', () => {
 const wall = createWall(document.querySelector('[data-wall]'));
 wireLenses(document.querySelectorAll('[data-lens]'));
 
-// Portada: lo que escribes ocupa el primer puesto, la historia y el fondo.
+const maker = document.querySelector('[data-maker]');
+if (maker) wireMaker(maker, { wall, paintCovers });
+
+// Portada: la canción que buscas ocupa el primer puesto, la historia y el fondo.
 const stage = document.querySelector('[data-stage]');
 if (stage) {
     const data = JSON.parse(stage.dataset.stage);
-    const { songs: [example], dedication } = data;
-    const [title, artist] = ['title', 'artist'].map((name) => stage.querySelector(`[data-stage-${name}]`));
+    const input = stage.querySelector('[data-stage-title]');
     const list = stage.querySelector('[data-covers]');
     const story = stage.querySelector('[data-story]');
-    let timer;
+    const next = stage.querySelector('[data-stage-next]');
+    let chosen = null;
 
-    const update = () => {
-        const typed = title.value.trim();
-        data.songs[0] = typed ? { title: typed, artist: artist.value.trim() || 'Artista' } : example;
-        data.dedication = typed ? 'Aquí va la frase que le dediques.' : dedication;
-        Object.assign(list.querySelector('canvas').dataset, data.songs[0]);
-        list.querySelector('[data-first-title]').textContent = data.songs[0].title;
-        list.querySelector('[data-first-artist]').textContent = data.songs[0].artist;
-        paintCovers(list);
+    const show = (song) => {
+        chosen = song;
+        input.value = song.title;
+        data.songs[0] = song;
+        data.period = { short: stage.dataset.year };
+        data.dedication = 'Aquí va la frase que le dediques.';
+        Object.assign(list.querySelector('canvas').dataset, { title: song.title, artist: song.artist, art: song.cover ?? '' });
+        list.querySelector('[data-first-title]').textContent = song.title;
+        list.querySelector('[data-first-artist]').textContent = song.artist;
+        stage.querySelector('[data-stage-live]').textContent = `Elegida: ${song.title}, de ${song.artist}`;
+        loadFonts(song.title).then(() => paintCovers(list));
         paintStory(story, data);
-        wall.set(typed ? data.songs : []);
+        wall.set(data.songs);
     };
-    [title, artist].forEach((input) => input.addEventListener('input', () => {
-        clearTimeout(timer);
-        timer = setTimeout(update, 140);
-    }));
-    // El navegador puede devolver lo escrito al volver atrás.
-    loadFonts().then(update);
+    wireSearch(input, input.dataset, show);
+    paintStory(story, data);
+    next.addEventListener('click', () => {
+        const draft = readDraft();
+        if (chosen && draft.songs.length < 5 && !draft.songs.some((song) => sameSong(song, chosen))) {
+            draft.songs.push({ title: chosen.title, artist: chosen.artist, cover: chosen.cover });
+            saveDraft(draft);
+        }
+    });
+    wireTiles(document.querySelector('[data-tiles]'), {
+        limit: 12,
+        picked: (song) => Number(Boolean(chosen) && sameSong(song, chosen)),
+        pick: (song) => {
+            show(song);
+            stage.scrollIntoView({ behavior: calm.matches ? 'auto' : 'smooth' });
+            next.focus({ preventScroll: true });
+        },
+    });
 }
 
 // Al elegir la favorita, su degradado pasa al fondo.
 const choices = [...document.querySelectorAll('.choice')];
+if (choices.length && !document.querySelector('.choice :checked') && document.querySelector('[data-draft]')) {
+    // Viene de hacer su top 5 sin cuenta: la favorita y la frase ya las había puesto.
+    const { songs, winner, dedication } = readDraft();
+    const index = choices.findIndex((item) => songs[winner - 1] && sameSong(songOf(item.querySelector('canvas')), songs[winner - 1]));
+    if (index >= 0) {
+        choices[index].querySelector('input').checked = true;
+        document.getElementById('dedication').value ||= dedication;
+    }
+    document.querySelector('main form').addEventListener('submit', clearDraft);
+}
 choices.forEach((choice, index) => choice.addEventListener('change', () => {
     wall.set(choices.map((item) => songOf(item.querySelector('canvas'))), index);
 }));
@@ -172,6 +203,36 @@ if (editor) {
             refresh();
         });
     });
+    const fill = (row, song) => ['title', 'artist', 'cover'].forEach((name) => { row.querySelector(`[data-${name}-input]`).value = song[name] ?? ''; });
+    const blank = () => rows().find((row) => !row.querySelector('[data-title-input]').value.trim());
+    const placeOf = (song) => rows().findIndex((row) => sameSong(songOf(row.querySelector('canvas')), song)) + 1;
+    const tiles = document.querySelector('[data-tiles]');
+    if (tiles) {
+        wireTiles(tiles, {
+            limit: 12,
+            picked: placeOf,
+            pick: (song) => {
+                const place = placeOf(song);
+                const row = place ? rows()[place - 1] : blank();
+                if (!row) return void (live.textContent = 'Ya tienes cinco. Quita una para añadir otra.');
+                if (place && row.querySelector('textarea').value.trim()) return void (live.textContent = 'Esa canción ya tiene reseña. Bórrala antes de quitarla.');
+                fill(row, place ? {} : song);
+                dirty = true;
+                live.textContent = place ? `Quitada: ${song.title}` : `Puesto ${rows().indexOf(row) + 1}: ${song.title}, de ${song.artist}`;
+                loadFonts(song.title).then(refresh);
+                refresh();
+            },
+        });
+    }
+    // El top 5 hecho antes de tener cuenta pasa al formulario; se guarda cuando se pulse el botón.
+    if ('draft' in editor.dataset && rows().every((row) => !row.querySelector('[data-title-input]').value)) {
+        const { songs } = readDraft();
+        songs.forEach((song, i) => fill(rows()[i], song));
+        if (songs.length) {
+            dirty = true;
+            editor.querySelector('[data-imported]').hidden = false;
+        }
+    }
     // Un alfabeto nuevo puede necesitar otra parte de la fuente: se carga al salir del campo.
     list.addEventListener('change', (event) => loadFonts(event.target.value).then(refresh));
     editor.addEventListener('submit', () => { dirty = false; });
@@ -186,7 +247,7 @@ document.querySelectorAll('[data-stories]').forEach((section) => {
     section.querySelectorAll('canvas[data-story]').forEach(async (canvas) => {
         await paintStory(canvas, data);
         const figure = canvas.closest('figure');
-        if (figure?.querySelector('[data-download]')) wireStoryActions(figure, canvas);
+        if (figure?.querySelector('[data-download]')) wireStoryActions(figure, canvas).refresh(data);
     });
 });
 

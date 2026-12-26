@@ -16,6 +16,15 @@ interface Source
      */
     public function tracks(string $query): ?array;
 
+    /**
+     * Éxitos para empezar, con la misma forma que tracks(). Vacío si el servicio no lo ofrece.
+     *
+     * @return list<array{title: mixed, artist: mixed, album: mixed, cover: mixed}>|null
+     *
+     * @throws ConnectionException
+     */
+    public function popular(): ?array;
+
     /** Si el identificador de portada tiene el formato de este servicio. */
     public function owns(string $cover): bool;
 

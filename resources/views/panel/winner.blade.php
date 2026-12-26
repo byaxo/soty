@@ -12,7 +12,7 @@
         <form class="stack" method="post" action="{{ route('rankings.winner.update', $period->key()) }}">
             @csrf
             @method('put')
-            <fieldset class="choices" data-covers>
+            <fieldset class="choices" data-covers @if (! $period->isMonthly()) data-draft @endif>
                 <legend class="sr-only">Tu {{ $period->winnerName() }}</legend>
                 @foreach ($ranking->songs as $song)
                     <label class="choice">

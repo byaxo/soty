@@ -6,11 +6,13 @@
             <p class="lead">Busca cada canción por su título y elígela para traer su portada. Si no aparece, escríbela a mano.</p>
         </div>
 
-        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ $source }}">
+        <form method="post" action="{{ route('rankings.update', $period->key()) }}" data-editor data-search="{{ route('songs.search', absolute: false) }}" data-source="{{ $source }}" @if (! $period->isMonthly()) data-draft @endif>
             @csrf
             @method('put')
             @error('songs')<p class="error">{{ $message }}</p>@enderror
+            <p class="notice" role="status" data-imported hidden>Este es el top 5 que hiciste sin cuenta. Pulsa «Guardar top 5» para conservarlo.</p>
             <p class="sr-only" aria-live="polite" data-live></p>
+            <x-tiles title="Toca una portada para añadirla" />
             <ol class="rows" data-rows data-covers>
                 @foreach ($rows as $i => $row)
                     <li class="row" data-row>
