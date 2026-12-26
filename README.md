@@ -53,9 +53,11 @@ Cinco plantillas, el fondo, el vidrio, todos los textos y hasta el ancho de cada
 
 ### Con cuenta, todos los años y todos los meses
 
-Se guarda todo en tu panel, año a año. Puedes escribir una reseña de cada canción y, los dos últimos días de cada mes, se abre el top 5 mensual: tu *sotm*, *song of the month*.
+Se guarda todo en tu panel, año a año. Puedes escribir una reseña de cada canción y, además del top del año, hacer uno cada mes: tu *sotm*, *song of the month*. El calendario enseña cada año entero, desde 2023.
 
 <img src="docs/panel.webp" width="100%" alt="Panel con el top 5 del año y el de diciembre">
+
+<img src="docs/calendario.webp" width="100%" alt="Calendario de 2026: cada mes con la portada de su canción y diciembre con el top del mes y el del año">
 
 De esas cinco, una se lleva la dedicatoria:
 

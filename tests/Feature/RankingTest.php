@@ -81,42 +81,62 @@ class RankingTest extends TestCase
         $this->assertNull($ranking->dedication);
     }
 
-    public function test_the_month_can_only_be_edited_on_its_last_two_days(): void
+    public function test_january_opens_with_the_year(): void
     {
-        $this->get('/panel/2026-12')->assertOk()->assertSee('Se abre el 30 de diciembre');
-        $this->put('/panel/2026-12', ['songs' => $this->fiveSongs()])->assertForbidden();
-        $this->assertDatabaseEmpty('rankings');
+        $this->at('2026-12-30 23:59');
+        $this->get('/panel/calendario/2027')->assertNotFound();
+        $this->get('/panel/2027-01')->assertNotFound();
 
-        $this->at('2026-12-30 09:00');
-        $this->put('/panel/2026-12', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2026-12/favorita');
-        $this->put('/panel/2026-12/favorita', ['winner_position' => 1])->assertRedirect('/panel/2026-12/historias');
+        $this->at('2026-12-31 00:00');
+        $this->get('/panel/calendario')->assertOk()->assertSee('Calendario de 2026')->assertSee('2027');
+        $this->get('/panel/calendario/2027')->assertOk()->assertSee('Se abre el 1 de enero')->assertDontSee('Crear top 5');
+        $this->get('/panel/2027-01')->assertOk()->assertSee('Se abre el 1 de enero de 2027');
+        $this->put('/panel/2027-01', ['songs' => $this->fiveSongs()])->assertForbidden();
+        $this->put('/panel/2027', ['songs' => $this->fiveSongs()])->assertForbidden();
 
         $this->at('2027-01-01 00:00');
-        $this->put('/panel/2026-12', ['songs' => $this->fiveSongs()])->assertForbidden();
-        $this->put('/panel/2026-12/favorita', ['winner_position' => 2])->assertForbidden();
-        $this->get('/panel/2026-12')->assertOk()->assertSee('ya está cerrado');
-        $this->get('/panel/2026-12/historias')->assertOk();
+        $this->get('/panel/calendario')->assertOk()->assertSee('Calendario de 2027')->assertSee('Crear top 5')->assertSee('Se abre el 1 de febrero');
+        $this->put('/panel/2027-01', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2027-01/favorita');
+        $this->put('/panel/2027-02', ['songs' => $this->fiveSongs()])->assertForbidden();
     }
 
-    public function test_the_window_uses_the_timezone_of_each_account(): void
+    public function test_the_calendar_fills_in_past_years(): void
     {
-        // En Madrid ya es día 30; en Ciudad de México sigue siendo 29.
-        $this->at('2026-12-30 03:00');
-        $this->put('/panel/2026-12', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2026-12/favorita');
+        $this->put('/panel/2023-12', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2023-12/favorita');
+        $this->put('/panel/2023-12/favorita', ['winner_position' => 4])->assertRedirect('/panel/2023-12/historias');
+        $this->put('/panel/2023', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2023/favorita');
+        $this->put('/panel/2023-05', ['songs' => array_slice($this->fiveSongs(), 0, 2)])->assertRedirect('/panel/2023-05');
+
+        $this->get('/panel/calendario/2023')->assertOk()->assertSee('Llevas 1 mes de 12')
+            ->assertSeeInOrder(['Mayo', '2 de 5 canciones', 'Diciembre', 'Canción 4', '2023', 'Elige la favorita']);
+        $this->get('/panel/calendario/2024')->assertOk()->assertSee('Todavía no has hecho ningún mes')->assertDontSee('Canción 4');
+        foreach (['2022', '2028', '20', 'hola'] as $year) {
+            $this->get("/panel/calendario/$year")->assertNotFound();
+        }
+
+        $this->actingAs(User::factory()->create());
+        $this->get('/panel/calendario/2023')->assertOk()->assertDontSee('Canción 4')->assertDontSee('2 de 5');
+    }
+
+    public function test_opening_uses_the_timezone_of_each_account(): void
+    {
+        // En Madrid ya es 2027; en Ciudad de México sigue siendo 31 de diciembre.
+        $this->at('2027-01-01 03:00');
+        $this->put('/panel/2027-01', ['songs' => $this->fiveSongs()])->assertRedirect('/panel/2027-01/favorita');
 
         $this->actingAs(User::factory()->create(['timezone' => 'America/Mexico_City']));
-        $this->put('/panel/2026-12', ['songs' => $this->fiveSongs()])->assertForbidden();
+        $this->put('/panel/2027-01', ['songs' => $this->fiveSongs()])->assertForbidden();
     }
 
-    public function test_only_the_current_or_own_periods_exist(): void
+    public function test_only_the_periods_of_the_calendar_exist(): void
     {
-        foreach (['2025', '2027', '2026-11', '2027-01', 'hola'] as $period) {
+        foreach (['2022', '2027', '2022-12', '2027-01', 'hola'] as $period) {
             $this->get("/panel/$period")->assertNotFound();
             $this->put("/panel/$period", ['songs' => $this->fiveSongs()])->assertNotFound();
         }
 
-        $this->ranking($this->user, 2025);
         $this->get('/panel/2025')->assertOk();
+        $this->ranking($this->user, 2025);
         $this->get('/panel')->assertSee('Anteriores');
     }
 
@@ -134,8 +154,8 @@ class RankingTest extends TestCase
             'Anteriores', '2026', 'Noviembre', 'Canción 2 de 2026-11', 'Octubre', 'Canción 2 de 2026-10',
             'Todo el año', 'Canción 2 de 2025', 'Noviembre', 'Canción 2 de 2025-11',
         ]);
-        $this->get('/panel/2026-10')->assertOk()->assertSee('Canción 5 de 2026-10')->assertSee('Lo de 2026-10');
-        $this->get('/panel/2026-10/historias')->assertOk();
+        $this->get('/panel/2026-10')->assertOk()->assertSee('Canción 5 de 2026-10');
+        $this->get('/panel/2026-10/historias')->assertOk()->assertSee('Lo de 2026-10');
 
         $this->actingAs(User::factory()->create());
         $this->get('/panel')->assertDontSee('Anteriores')->assertDontSee('Canción 2');
@@ -147,10 +167,10 @@ class RankingTest extends TestCase
         $this->ranking($this->user);
 
         $this->actingAs(User::factory()->create());
-        $this->get('/panel/2025')->assertNotFound();
-        $this->get('/panel/2025/historias')->assertNotFound();
+        $this->get('/panel/2025')->assertOk()->assertDontSee('Canción 1');
+        $this->get('/panel/2025/historias')->assertRedirect('/panel/2025');
         $this->get('/panel/2026')->assertOk()->assertDontSee('Canción 1');
-        $this->put('/panel/2025', ['songs' => [['title' => 'X', 'artist' => 'Y']]])->assertNotFound();
+        $this->put('/panel/2025', ['songs' => [['title' => 'X', 'artist' => 'Y']]])->assertRedirect();
         $this->put('/panel/2026', ['songs' => [['title' => 'X', 'artist' => 'Y']]])->assertRedirect();
 
         $this->assertSame('Canción 1', $ranking->fresh()->songs->first()->title);

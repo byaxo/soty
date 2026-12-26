@@ -21,7 +21,7 @@
             <a class="wordmark" href="{{ route('panel') }}"><x-wordmark /></a>
             <p class="rail__hello">Hola, {{ auth()->user()->name }}</p>
             <nav class="tabs" aria-label="Principal" data-lens>
-                <a href="{{ route('panel') }}" @if (request()->routeIs('panel')) aria-current="page" @endif><x-icon name="home" />Panel</a>
+                <a href="{{ route('panel') }}" @if (request()->routeIs('panel', 'calendar')) aria-current="page" @endif><x-icon name="home" />Panel</a>
                 <a href="{{ route('rankings.edit', $year) }}" @if (request()->is("panel/$year", "panel/$year/*")) aria-current="page" @endif><x-icon name="list" />Top 5</a>
                 <a href="{{ route('account') }}" @if (request()->routeIs('account')) aria-current="page" @endif><x-icon name="user" />Cuenta</a>
             </nav>

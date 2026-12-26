@@ -10,7 +10,7 @@
             <p>soty es un servicio de {{ $legal['owner'] }}. Puedes escribirnos a {{ $legal['contact'] }}.</p>
 
             <h2>Qué es soty</h2>
-            <p>Una web gratuita, sin anuncios y de código abierto para hacer un top 5 de tus canciones del año y otro de cada mes, escribir reseñas, elegir una favorita y crear imágenes para compartir. El ranking mensual solo se puede editar los dos últimos días de cada mes, según la zona horaria de tu cuenta.</p>
+            <p>Una web gratuita, sin anuncios y de código abierto para hacer un top 5 de tus canciones del año y otro de cada mes, escribir reseñas, elegir una favorita y crear imágenes para compartir. El ranking de cada mes se abre el día 1, según la zona horaria de tu cuenta.</p>
 
             <h2>Tu cuenta</h2>
             <ul>

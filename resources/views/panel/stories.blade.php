@@ -22,14 +22,10 @@
             @else
             <figure>
                 <h2>Tu {{ $period->winnerName() }}</h2>
-                @if ($period->isOpen(auth()->user()->localNow()))
-                    <div class="story placeholder">
-                        <p>Elige tu {{ $period->winnerName() }} y aquí tendrás su historia.</p>
-                        <a class="button" href="{{ route('rankings.winner', $period->key()) }}">Elegir canción</a>
-                    </div>
-                @else
-                    <div class="story placeholder"><p>No elegiste {{ $period->winnerName() }} antes del cierre.</p></div>
-                @endif
+                <div class="story placeholder">
+                    <p>Elige tu {{ $period->winnerName() }} y aquí tendrás su historia.</p>
+                    <a class="button" href="{{ route('rankings.winner', $period->key()) }}">Elegir canción</a>
+                </div>
             </figure>
             @endif
         </div>

@@ -1,7 +1,7 @@
 import { loadArt, spotifyUrl } from './art.js';
 import { isOwn, uploadCover, wirePhoto } from './cover.js';
 import { wireLenses } from './lens.js';
-import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintGradient, paintPoster } from './type.js';
+import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintPoster } from './type.js';
 import { clearDraft, readDraft, saveDraft } from './draft.js';
 import { wireMaker } from './maker.js';
 import { saveFile } from './phone.js';
@@ -50,16 +50,15 @@ function paintAll() {
             paintPoster(ctx, w, h, songs);
         });
     });
-    document.querySelectorAll('canvas[data-block]').forEach((canvas) => {
+    document.querySelectorAll('canvas[data-letters]').forEach((canvas) => {
         const { ctx, w, h } = fit(canvas);
-        const pad = w * 0.08;
-        paintGradient(ctx, { x: 0, y: 0, w, h }, BRAND);
-        fillBlock(ctx, canvas.dataset.block, { x: pad, y: pad, w: w - 2 * pad, h: h - 2 * pad, ...BRAND });
+        ctx.clearRect(0, 0, w, h);
+        fillBlock(ctx, canvas.dataset.letters, { ...BRAND, x: 0, y: 0, w, h, phase: canvas.dataset.phase * 1.7 });
     });
 }
 
-const written = [...document.querySelectorAll('[data-title], [data-poster]')]
-    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '')).join('');
+const written = [...document.querySelectorAll('[data-title], [data-poster], [data-letters]')]
+    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '') + (dataset.letters ?? '')).join('');
 loadFonts(written).then(paintAll);
 
 let resizing;

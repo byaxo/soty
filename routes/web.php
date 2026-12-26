@@ -21,6 +21,7 @@ Route::get('/app/soty.apk', function () {
 
 Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::class)->group(function () {
     Route::get('/panel', 'index')->name('panel');
+    Route::get('/panel/calendario/{year?}', 'calendar')->where('year', '20\d{2}')->name('calendar');
     Route::get('/panel/{period}', 'edit')->name('rankings.edit');
     Route::put('/panel/{period}', 'update')->name('rankings.update');
     Route::get('/panel/{period}/favorita', 'winner')->name('rankings.winner');
