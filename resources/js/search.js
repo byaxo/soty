@@ -2,6 +2,7 @@
 // Sigue el patrón «combobox» de ARIA; quien prefiera escribirla a mano puede ignorarlo.
 
 const WAIT = 260;
+const narrow = matchMedia('(max-width: 60rem)');
 let count = 0;
 
 const element = (tag, properties = {}, ...children) => {
@@ -66,6 +67,8 @@ export function wireSearch(input, endpoint, pick) {
         }));
         note.textContent = message;
         mark(-1);
+        // En el móvil el teclado ocupa media pantalla: el campo sube para que se vean los resultados.
+        if (popup.hidden && narrow.matches) input.closest('.field').scrollIntoView({ block: 'start' });
         open(true);
     };
 

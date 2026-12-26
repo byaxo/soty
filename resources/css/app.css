@@ -24,7 +24,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-block: 6rem; background: #1d1147; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-block: 5rem; background: #1d1147; }
 
 body {
     min-height: 100svh;
@@ -147,6 +147,9 @@ main > .glass, .stage__form, .top { --button: #fff; --button-ink: #000; --danger
     .tabs.has-lens { backdrop-filter: var(--lens) saturate(1.6); }
     .tabs a { flex-direction: column; gap: 0.15rem; min-width: 5.4rem; padding: 0.45rem 0.9rem 0.4rem; border-radius: 9rem; font-size: 0.82rem; font-weight: 600; line-height: 1.2; }
     .tabs [aria-current] { background: rgb(255 255 255 / 0.85); }
+    /* Al escribir se aparta: taparía los resultados del buscador. */
+    .app:has(.input:focus) .tabs { visibility: hidden; }
+    html:has(> .app) { scroll-padding-top: 1rem; }
 }
 
 /* Controles */
