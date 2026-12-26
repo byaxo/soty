@@ -25,7 +25,7 @@ return [
     // Número de app de Meta: con él, la app de Android abre Instagram directamente en la historia. Es público.
     'instagram' => env('INSTAGRAM_APP_ID'),
 
-    // La app de Android que crea «docker compose run --rm android».
+    // La app de Android que crea el servicio «android» de compose.yaml.
     'apk' => env('SOTY_APK') ?: storage_path('app/soty.apk'),
 
     // Datos que aparecen en los textos legales. Rellénalos antes de publicar.
