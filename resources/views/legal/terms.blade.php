@@ -10,7 +10,7 @@
             <p>soty es un servicio de {{ $legal['owner'] }}. Puedes escribirnos a {{ $legal['contact'] }}.</p>
 
             <h2>Qué es soty</h2>
-            <p>Una web gratuita, sin anuncios y de código abierto para hacer un top 5 de tus canciones del año y otro de cada mes, escribir reseñas, elegir una favorita y crear imágenes para compartir. El ranking de cada mes se abre el día 1, según la zona horaria de tu cuenta.</p>
+            <p>Una web gratuita, sin anuncios y de código abierto para hacer un top 5 de tus canciones del año y otro de cada mes, escribir reseñas, elegir una favorita, crear imágenes para compartir y ver los tops de tus amigos. El ranking de cada mes se abre el día 1, según la zona horaria de tu cuenta.</p>
 
             <h2>Tu cuenta</h2>
             <ul>
@@ -20,7 +20,7 @@
             </ul>
 
             <h2>Lo que escribes es tuyo</h2>
-            <p>Tus reseñas, dedicatorias e imágenes te pertenecen. Si pones tú una portada, usa una imagen que puedas usar. Solo las usamos para mostrártelas a ti. Si compartes una historia en Instagram, allí se aplican las condiciones de Instagram. soty no tiene relación con Instagram ni con Meta.</p>
+            <p>Tus reseñas, dedicatorias e imágenes te pertenecen. Si pones una portada o una foto de perfil, usa una imagen que puedas usar. Solo las usamos para mostrártelas a ti y a quien tú dejes ver tu perfil. Si compartes una historia en Instagram, allí se aplican las condiciones de Instagram. soty no tiene relación con Instagram ni con Meta.</p>
             <p>Los títulos, los nombres de artistas y las portadas pertenecen a sus titulares y solo sirven para identificar las canciones. soty no reproduce ni distribuye música.</p>
             <p>
                 @if ($source->isOpen())
@@ -33,6 +33,7 @@
 
             <h2>Uso correcto</h2>
             <p>No intentes entrar en cuentas ajenas, saturar el servicio, automatizar registros ni usarlo para algo ilegal. Podemos cerrar las cuentas que lo hagan.</p>
+            <p>Tu nombre, tu foto, tu texto de perfil y los títulos de tus tops los pueden ver otras personas. No te hagas pasar por nadie, no subas fotos de otros sin su permiso ni pongas nada que insulte, acose o sea ilegal. Si ves un perfil así, escríbenos a {{ $legal['contact'] }} y lo quitaremos.</p>
 
             <h2>Tus datos</h2>
             <div class="table-scroll" role="region" aria-label="Qué datos guardamos" tabindex="0">
@@ -41,7 +42,9 @@
                     <tbody>
                         <tr><td>Usuario, nombre y zona horaria</td><td>Tu cuenta, tu firma en las historias y las fechas del ranking mensual</td><td>Hasta que borres la cuenta</td></tr>
                         <tr><td>Huellas de la contraseña y del código de recuperación, y clave del segundo paso</td><td>Comprobar que eres tú</td><td>Hasta que borres la cuenta</td></tr>
-                        <tr><td>Rankings, reseñas, dedicatorias y portadas que pongas tú</td><td>Mostrártelos y crear tus historias</td><td>Hasta que borres la cuenta</td></tr>
+                        <tr><td>Rankings, reseñas, dedicatorias y portadas que pongas tú</td><td>Mostrártelos, crear tus historias y enseñar tus tops a quien tú elijas</td><td>Hasta que borres la cuenta</td></tr>
+                        <tr><td>Foto, texto y canción de perfil</td><td>Tu perfil en Social. Son opcionales</td><td>Hasta que los quites o borres la cuenta</td></tr>
+                        <tr><td>Amigos y solicitudes</td><td>Saber quién puede ver tu perfil</td><td>Hasta que los quites o cualquiera de los dos borre la cuenta</td></tr>
                         <tr><td>El top 5 que haces sin cuenta</td><td>Que sigas donde lo dejaste. No sale de tu navegador</td><td>Hasta que lo borres con «Empezar de nuevo»</td></tr>
                         <tr><td>Los cambios que haces al personalizar una historia</td><td>Que la encuentres como la dejaste. No salen de tu navegador</td><td>Hasta que borres los datos de la web en tu navegador</td></tr>
                         <tr><td>Lo que escribes en el buscador</td><td>Encontrar la canción{{ $source->isOpen() ? '. Solo sale de aquí si no la tenemos o si pides buscar en todo el catálogo, y sin decir quién la busca' : " en {$source->name()}, sin decirle quién la busca" }}</td><td>Como mucho un día, sin relacionarlo contigo</td></tr>

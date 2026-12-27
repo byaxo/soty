@@ -15,7 +15,7 @@ export function composeStory(kind, data, edit = PLAIN) {
         songs[`artist:${keyOf(song)}`] = song.artist;
     });
     const original = {
-        heading: kind === 'top' ? `Mi top 5 de ${short}` : `Mi canción de ${short}`,
+        heading: kind === 'top' ? data.period.title ?? `Mi top 5 de ${short}` : `Mi canción de ${short}`,
         word: short,
         name: data.name ?? '',
         dedication: data.dedication ?? '',

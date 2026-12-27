@@ -35,6 +35,8 @@ return [
         'current_password' => 'tu contraseña actual',
         'timezone' => 'tu zona horaria',
         'dedication' => 'la dedicatoria',
+        'title' => 'el título',
+        'bio' => 'tu descripción',
         'songs' => 'las canciones',
         'songs.*.title' => 'el título',
         'songs.*.artist' => 'el artista',

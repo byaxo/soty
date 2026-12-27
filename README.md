@@ -79,7 +79,7 @@ Todo sale de proyectos abiertos:
 - **Canciones**: 448.273 de [MusicBrainz](https://musicbrainz.org), ordenadas por oyentes de [ListenBrainz](https://listenbrainz.org). Se buscan en el propio servidor, al instante.
 - **Lo que no esté**: las canciones nuevas, raras o mal escritas se preguntan a ListenBrainz, y «Buscar en todo el catálogo» mira en los 32 millones de MusicBrainz.
 - **Portadas**: del [Cover Art Archive](https://coverartarchive.org). Se descargan la primera vez que alguien las ve.
-- **Lo que falte**: cada persona puede crear una canción con su título, su versión y su portada, o cambiar la de cualquier otra. La foto se recorta en el navegador, que le quita los datos ocultos, y solo la ve su dueño.
+- **Lo que falte**: cada persona puede crear una canción con su título, su versión y su portada, o cambiar la de cualquier otra. La foto se recorta en el navegador, que le quita los datos ocultos, y solo la ve quien pueda ver ese top.
 
 ## Subir a Instagram
 

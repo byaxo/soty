@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Friendship;
 use App\Models\OwnCover;
 use App\Models\Ranking;
 use Illuminate\Http\RedirectResponse;
@@ -67,8 +68,23 @@ class AccountController extends Controller
                 'navegador' => $session->user_agent,
                 'ultima_actividad' => date(DATE_ATOM, $session->last_activity),
             ]),
-            'rankings' => $user->rankings()->with('songs')->orderBy('year')->orderBy('month')->get()->map(fn (Ranking $ranking) => [
-                'periodo' => $ranking->period()->key(),
+            'perfil' => [
+                'bio' => $user->bio,
+                'foto' => $user->avatar,
+                'cancion' => $user->anthem,
+                'quien_lo_ve' => $user->visibility,
+                'sale_en_mundo' => $user->ranked,
+                'ensena_resenas' => $user->shows_reviews,
+            ],
+            'amistades' => Friendship::query()->with(['user', 'friend'])->where('user_id', $user->id)->orWhere('friend_id', $user->id)->get()->map(fn (Friendship $friendship) => [
+                'usuario' => ($friendship->user_id === $user->id ? $friendship->friend : $friendship->user)->username,
+                'pedida_por_ti' => $friendship->user_id === $user->id,
+                'aceptada' => $friendship->accepted_at?->toIso8601String(),
+            ]),
+            'rankings' => $user->allTops()->with('songs')->orderBy('year')->orderBy('month')->get()->map(fn (Ranking $ranking) => [
+                'periodo' => $ranking->key(),
+                'titulo' => $ranking->title,
+                'fijado' => $ranking->pinned_at !== null,
                 'canciones' => $ranking->songs->map(fn ($song) => [
                     'posicion' => $song->position,
                     'titulo' => $song->title,
@@ -98,7 +114,7 @@ class AccountController extends Controller
 
         DB::transaction(function () use ($request, $user) {
             $this->sessions($request)->delete();
-            $user->rankings()->delete();
+            $user->allTops()->delete();
             $user->ownCovers()->delete();
             $user->delete();
         });

@@ -155,7 +155,7 @@ const artist = (song) => `artist:${keyOf(song)}`;
 function cover(ctx, story, index, x, y, side, radius = 30) {
     const song = story.songs[index];
     if (artOf(song)) return paintArt(ctx, artOf(song), x, y, side, CORNER);
-    rounded(ctx, x, y, side, side, radius, () => paintCover(ctx, side, { title: story.text(title(song)) }, { ...story.styles[index], widths: story.widths(title(song)) }, x, y));
+    rounded(ctx, x, y, side, side, radius, () => paintCover(ctx, side, { title: story.text(title(song)) }, { ...story.styles[index], widths: story.widths(title(song)) }, { x, y }));
 }
 
 /** Placa de vidrio. Deja puesta la tinta que se lee encima. */

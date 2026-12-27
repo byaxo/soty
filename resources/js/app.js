@@ -5,6 +5,8 @@ import { BRAND, assignStyles, fillBlock, loadFonts, paintCover, paintPoster } fr
 import { clearDraft, readDraft, saveDraft } from './draft.js';
 import { wireMaker } from './maker.js';
 import { saveFile } from './phone.js';
+import { paintPile, pileHeight } from './pile.js';
+import { wireSocial } from './social.js';
 import { wireStory } from './editor.js';
 import { paintStory } from './stories.js';
 import { wireSearch } from './search.js';
@@ -37,17 +39,36 @@ async function paintCovers(group) {
     if (covers.some((canvas, i) => canvas.dataset.title !== songs[i].title || (canvas.dataset.art || null) !== songs[i].cover)) return;
     assignStyles(songs).forEach((style, i) => {
         const { ctx, w } = fit(covers[i]);
-        paintCover(ctx, w, songs[i], style);
+        // La inicial de una foto va dentro de un círculo: necesita más aire.
+        paintCover(ctx, w, songs[i], style, 'initial' in covers[i].dataset ? { margin: 0.27 } : {});
     });
 }
 
+// Un perfil puede tener cientos de portadas: cada grupo se pinta al acercarse a la pantalla.
+const near = new IntersectionObserver((entries) => entries.forEach(({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    near.unobserve(target);
+    paintCovers(target);
+}), { rootMargin: '600px' });
+
 function paintAll() {
-    document.querySelectorAll('[data-covers]').forEach(paintCovers);
+    document.querySelectorAll('[data-covers]').forEach((group) => {
+        near.unobserve(group);
+        near.observe(group);
+    });
     document.querySelectorAll('canvas[data-poster]').forEach((canvas) => {
         const songs = JSON.parse(canvas.dataset.poster);
         loadArt(songs).then(() => {
             const { ctx, w, h } = fit(canvas);
             paintPoster(ctx, w, h, songs);
+        });
+    });
+    document.querySelectorAll('canvas[data-pile]').forEach((canvas) => {
+        const songs = JSON.parse(canvas.dataset.pile);
+        canvas.style.height = `${pileHeight(songs.length, Number(canvas.dataset.most))}px`;
+        loadArt(songs).then(() => {
+            const { ctx, w, h } = fit(canvas);
+            paintPile(ctx, w, h, songs, w / canvas.clientWidth);
         });
     });
     document.querySelectorAll('canvas[data-letters]').forEach((canvas) => {
@@ -57,8 +78,8 @@ function paintAll() {
     });
 }
 
-const written = [...document.querySelectorAll('[data-title], [data-poster], [data-letters]')]
-    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '') + (dataset.letters ?? '')).join('');
+const written = [...document.querySelectorAll('[data-title], [data-poster], [data-letters], [data-pile]')]
+    .map(({ dataset }) => (dataset.title ?? '') + (dataset.artist ?? '') + (dataset.poster ?? '') + (dataset.letters ?? '') + (dataset.pile ?? '')).join('');
 loadFonts(written).then(paintAll);
 
 let resizing;
@@ -71,6 +92,8 @@ addEventListener('resize', () => {
 
 const wall = createWall(document.querySelector('[data-wall]'));
 wireLenses(document.querySelectorAll('[data-lens]'));
+
+wireSocial({ wall });
 
 const maker = document.querySelector('[data-maker]');
 if (maker) wireMaker(maker, { wall, paintCovers });

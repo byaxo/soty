@@ -50,7 +50,20 @@ class FortifyServiceProvider extends ServiceProvider
             ? Limit::none()
             : Limit::perMinute(30)->by('rankings|'.$request->user()->getKey()));
 
+        RateLimiter::for('social', fn (Request $request) => $request->isMethodSafe()
+            ? Limit::none()
+            : Limit::perMinute(30)->by('social|'.$request->user()->getKey()));
+
+        // Pedir amistad molesta a otra persona y dice si un usuario existe: con más freno.
+        RateLimiter::for('friends', fn (Request $request) => [
+            Limit::perMinute(10)->by('friends|'.$request->user()->getKey()),
+            Limit::perDay(100)->by('friends-day|'.$request->user()->getKey()),
+        ]);
+
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(60)->by('search|'.($request->user()?->getKey() ?? $request->ip())));
-        RateLimiter::for('covers', fn (Request $request) => Limit::perMinute(300)->by('covers|'.($request->user()?->getKey() ?? $request->ip())));
+        RateLimiter::for('covers', fn (Request $request) => $request->user()
+            // Un perfil con muchos tops enseña cientos de portadas.
+            ? Limit::perMinute(1200)->by('covers|'.$request->user()->getKey())
+            : Limit::perMinute(300)->by('covers|'.$request->ip()));
     }
 }

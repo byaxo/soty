@@ -16,13 +16,17 @@
     <canvas class="wall" aria-hidden="true" data-wall="{{ json_encode(['songs' => collect($songs)->map->card()->values(), 'index' => $index]) }}"></canvas>
     <a class="skip" href="#contenido">Saltar al contenido</a>
     @auth
-        @php $year = auth()->user()->localNow()->year; @endphp
+        @php
+            $year = auth()->user()->localNow()->year;
+            $asking = auth()->user()->friendRequests()->count();
+        @endphp
         <header class="rail">
             <a class="wordmark" href="{{ route('panel') }}"><x-wordmark /></a>
             <p class="rail__hello">Hola, {{ auth()->user()->name }}</p>
             <nav class="tabs" aria-label="Principal" data-lens>
                 <a href="{{ route('panel') }}" @if (request()->routeIs('panel', 'calendar')) aria-current="page" @endif><x-icon name="home" />Panel</a>
                 <a href="{{ route('rankings.edit', $year) }}" @if (request()->is("panel/$year", "panel/$year/*")) aria-current="page" @endif><x-icon name="list" />Top 5</a>
+                <a href="{{ route('social') }}" @if (request()->routeIs('social', 'social.*')) aria-current="page" @endif><x-icon name="people" />Social @if ($asking)<b class="tabs__count">{{ $asking }}<span class="sr-only"> {{ $asking === 1 ? 'solicitud' : 'solicitudes' }}</span></b>@endif</a>
                 <a href="{{ route('account') }}" @if (request()->routeIs('account')) aria-current="page" @endif><x-icon name="user" />Cuenta</a>
             </nav>
         </header>
