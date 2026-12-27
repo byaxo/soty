@@ -393,10 +393,10 @@ export function paintGradient(ctx, { x, y, w, h }, { stops, angle, plain }) {
 }
 
 /** Portada en (x, y): la real si está cargada y, si no, el título llenando el cuadrado. */
-export function paintCover(ctx, side, song, style, x = 0, y = 0) {
+export function paintCover(ctx, side, song, style, { x = 0, y = 0, margin = 0.09 } = {}) {
     const art = artOf(song);
     if (art) return ctx.drawImage(art, x, y, side, side);
-    const pad = side * 0.09;
+    const pad = side * margin;
     paintGradient(ctx, { x, y, w: side, h: side }, style);
     fillBlock(ctx, song.title, { x: x + pad, y: y + pad, w: side - 2 * pad, h: side - 2 * pad, ...style });
 }

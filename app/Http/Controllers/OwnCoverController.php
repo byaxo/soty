@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\OwnCover;
 use App\Models\Song;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -30,7 +32,8 @@ class OwnCoverController extends Controller
         $covers = $request->user()->ownCovers();
 
         // Las que se subieron y no llegaron a guardarse con ninguna canción.
-        (clone $covers)->where('created_at', '<', now()->subDay())->whereNotIn('id', $this->used($request))->delete();
+        (clone $covers)->where('created_at', '<', now()->subDay())->whereNotIn('id', $this->used($request->user()))
+            ->when($request->user()->avatar, fn ($query, $avatar) => $query->where('id', '!=', $avatar))->delete();
 
         if ((clone $covers)->count() >= self::MAX_PER_USER) {
             throw ValidationException::withMessages(['cover' => 'Has llegado al máximo de portadas propias.']);
@@ -39,16 +42,27 @@ class OwnCoverController extends Controller
         return response()->json(['cover' => $covers->create(['image' => base64_encode($image)])->id], 201);
     }
 
-    /** Siempre a través de la persona autenticada: la de otra no existe. */
+    /** La propia, la foto de alguien o la portada de un top que se puede ver. Cualquier otra no existe. */
     public function show(Request $request, string $cover): Response
     {
-        $image = base64_decode($request->user()->ownCovers()->findOrFail($cover)->image);
+        $found = OwnCover::query()->with('user')->findOrFail($cover);
+        abort_unless($this->canSee($request->user(), $found), 404);
+        $image = base64_decode($found->image);
 
         return response($image, 200, ['Content-Type' => 'image/jpeg', 'Content-Length' => (string) strlen($image)]);
     }
 
-    private function used(Request $request)
+    private function canSee(User $viewer, OwnCover $cover): bool
     {
-        return Song::query()->select('cover')->whereNotNull('cover')->whereIn('ranking_id', $request->user()->rankings()->select('id'));
+        $owner = $cover->user;
+
+        return $viewer->is($owner)
+            || $owner->avatar === $cover->id
+            || ($owner->isOpenTo($viewer) && $this->used($owner)->where('cover', $cover->id)->exists());
+    }
+
+    private function used(User $user)
+    {
+        return Song::query()->select('cover')->whereNotNull('cover')->whereIn('ranking_id', $user->allTops()->select('id'));
     }
 }

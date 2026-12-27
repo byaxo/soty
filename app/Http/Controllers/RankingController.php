@@ -63,7 +63,7 @@ class RankingController extends Controller
         return view('panel.songs', [
             'period' => $period,
             'ranking' => $ranking,
-            'rows' => $this->rows($request, $ranking),
+            'rows' => Ranking::rowsFor($request, $ranking),
             'source' => $catalog->source()->name(),
         ]);
     }
@@ -140,24 +140,5 @@ class RankingController extends Controller
     private function ensureOpen(Request $request, Period $period): void
     {
         abort_unless($period->isOpen($request->user()->localNow()), 403, 'Este top 5 todavía no se ha abierto.');
-    }
-
-    /**
-     * Las cinco filas del formulario: lo que se acaba de enviar si hubo errores, o lo guardado.
-     *
-     * @return list<array<string, string>>
-     */
-    private function rows(Request $request, ?Ranking $ranking): array
-    {
-        $saved = $ranking?->songs->map(fn ($song) => [...$song->only('title', 'artist', 'cover', 'review'), 'was' => $song->position])->all() ?? [];
-        $source = (array) $request->old('songs', $saved);
-
-        return array_map(function (int $index) use ($source) {
-            $row = (array) ($source[$index] ?? []);
-
-            return collect(['title', 'artist', 'cover', 'review', 'was'])
-                ->mapWithKeys(fn ($field) => [$field => is_scalar($row[$field] ?? null) ? (string) $row[$field] : ''])
-                ->all();
-        }, range(0, Ranking::SIZE - 1));
     }
 }

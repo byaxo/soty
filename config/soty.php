@@ -26,7 +26,7 @@ return [
     'legal' => [
         'owner' => env('SOTY_LEGAL_OWNER') ?: '[nombre del titular]',
         'contact' => env('SOTY_LEGAL_CONTACT') ?: '[contacto]',
-        'updated_at' => '2026-12-26',
+        'updated_at' => '2026-12-27',
     ],
 
 ];

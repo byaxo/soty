@@ -2,9 +2,12 @@
 
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CustomTopController;
+use App\Http\Controllers\FriendController;
 use App\Http\Controllers\OwnCoverController;
 use App\Http\Controllers\RankingController;
 use App\Http\Controllers\RecoveryController;
+use App\Http\Controllers\SocialController;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
@@ -29,6 +32,38 @@ Route::middleware(['auth', 'throttle:rankings'])->controller(RankingController::
     Route::get('/panel/{period}/historias', 'stories')->name('rankings.stories');
 });
 
+// Social: amigos, la clasificación y los perfiles. Solo con cuenta.
+Route::middleware(['auth', 'throttle:social'])->group(function () {
+    $top = '20\d{2}(?:-\d{2})?|lista-\d{1,2}';
+
+    Route::controller(SocialController::class)->group(function () use ($top) {
+        Route::get('/social', 'friends')->name('social');
+        Route::get('/social/mundo', 'world')->name('social.world');
+        Route::post('/social/mundo', 'join')->name('social.join');
+        Route::get('/social/perfil', 'mine')->name('social.profile');
+        Route::get('/social/perfil/editar', 'edit')->name('social.edit');
+        Route::put('/social/perfil', 'update')->name('social.update');
+        Route::put('/social/fijados/{top}', 'pin')->where('top', $top)->name('social.pin');
+        Route::get('/u/{user:username}', 'show')->name('social.show');
+        Route::get('/u/{user:username}/{top}', 'top')->where('top', $top)->name('social.top');
+    });
+
+    Route::controller(FriendController::class)->group(function () {
+        Route::post('/social/amigos', 'store')->middleware('throttle:friends')->name('friends.store');
+        Route::put('/social/amigos/{user:username}', 'accept')->name('friends.accept');
+        Route::delete('/social/amigos/{user:username}', 'destroy')->name('friends.destroy');
+    });
+
+    Route::controller(CustomTopController::class)->group(function () {
+        Route::get('/social/tops/nuevo', 'create')->name('social.custom.create');
+        Route::post('/social/tops', 'store')->name('social.custom.store');
+        Route::get('/social/tops/{top}', 'edit')->where('top', 'lista-\d{1,2}')->name('social.custom.edit');
+        Route::put('/social/tops/{top}', 'update')->where('top', 'lista-\d{1,2}')->name('social.custom.update');
+        Route::delete('/social/tops/{top}', 'destroy')->where('top', 'lista-\d{1,2}')->name('social.custom.destroy');
+        Route::get('/social/tops/{top}/historia', 'story')->where('top', 'lista-\d{1,2}')->name('social.custom.story');
+    });
+});
+
 // Abierto a visitantes: elegir canciones no pide cuenta. Los límites van por cuenta o por IP.
 Route::controller(CatalogController::class)->group(function () {
     Route::get('/canciones', 'search')->middleware('throttle:search')->name('songs.search');
@@ -37,7 +72,7 @@ Route::controller(CatalogController::class)->group(function () {
         ->where(['cover' => '[0-9a-f-]{36}|[0-9A-Za-z]{22}|[0-9a-f]{32}', 'size' => '250|500|1000'])->name('covers.show');
 });
 
-// Portadas que pone cada persona. Solo las ve ella.
+// Imágenes que pone cada persona: portadas y su foto. OwnCoverController decide quién las ve.
 Route::middleware('auth')->controller(OwnCoverController::class)->group(function () {
     Route::post('/portadas', 'store')->middleware('throttle:rankings')->name('covers.own.store');
     Route::get('/portadas/{cover}', 'show')->middleware('throttle:covers')->where('cover', 'propia-[0-9a-z]{26}')->name('covers.own.show');
